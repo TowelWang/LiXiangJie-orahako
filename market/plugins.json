@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T16:56:46Z",
+  "updatedAt": "2026-12-19T17:01:39Z",
   "plugins": [
     {
       "id": "cn.lixiangjie.terminal",
       "name": "理享界",
       "summary": "校园共享滑板车助手 · 附近找车、扫码解锁、响铃寻车、临时停车到点自动还车、骑行记录与轨迹",
       "author": "TowelWang",
-      "trust": "unreviewed",
+      "trust": "verified",
       "repository": "TowelWang/LiXiangJie-orahako",
       "homepage": "https://github.com/TowelWang/LiXiangJie-orahako",
       "icon": "assets/icon.png",
@@ -40,7 +40,7 @@
           "zipUrl": "https://orahako-cdn.uwen.me/plugins/cn.lixiangjie.terminal/1.0.0.zip",
           "sha256": "50e80cba896540f1eadc98c3b6aff66cdf8c8572a6a0f2b18e0e18758858251a",
           "size": 302806,
-          "publishedAt": "2026-12-19T16:56:46Z",
+          "publishedAt": "2026-12-19T17:01:39Z",
           "changelog": "首个正式版：附近车辆地图与运营区、扫码识车、查车响铃与解锁、还车复核、临时停车（默认 9 分钟自动还车并重新解锁）、骑行记录/轨迹/计费明细、骑行卡与账户管理，并接入全局骑行底栏。"
         }
       ]

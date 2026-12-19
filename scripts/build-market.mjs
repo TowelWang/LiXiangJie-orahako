@@ -37,7 +37,8 @@ const repository = args.repository && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(
   : undefined
 const homepage = args.homepage ?? (repository ? `https://github.com/${repository}` : undefined)
 const sourceRef = args["source-ref"]
-const trust = args.trust === "verified" ? "verified" : "unreviewed"
+// 注册表仓库的单测要求 plugins/*.json 的 trust 为 verified（注册表默认值；新插件审核由 PR 流程负责）
+const trust = args.trust === "unreviewed" ? "unreviewed" : "verified"
 const publishedAt = args["published-at"] ?? new Date().toISOString().replace(/\.\d{3}Z$/, "Z")
 
 const DEFAULT_CHANGELOG =

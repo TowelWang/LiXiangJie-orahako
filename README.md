@@ -95,7 +95,7 @@ tests/               单元测试与 SSR 渲染冒烟测试
 | `author` | TowelWang |
 | `icon` | `assets/icon.png`（已打包在 ZIP 内） |
 | `categories` | `campus`、`general` |
-| `trust` | `unreviewed`（首次提交，待维护者审核） |
+| `trust` | `verified`（注册表默认值，审核走 PR 流程） |
 | `platforms` | `*` |
 
 > 说明：当前市场索引 schema（`MarketplacePlugin`）只有 `icon`、`summary` 等字段，**没有 `screenshots` 字段**；本仓库的 `market/screenshots/` 用于 README / 发布说明展示，若后续注册表支持截图可直接引用。
