@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T17:13:25Z",
+  "updatedAt": "2026-12-19T17:01:39Z",
   "plugins": [
     {
       "id": "cn.lixiangjie.terminal",
@@ -38,9 +38,9 @@
             "*"
           ],
           "zipUrl": "https://orahako-cdn.uwen.me/plugins/cn.lixiangjie.terminal/1.0.0.zip",
-          "sha256": "90a53bb7e942a752c03c1c54e3ede645502be64fb74a649f922a3ce6254e6de8",
-          "size": 302806,
-          "publishedAt": "2026-12-19T17:13:25Z",
+          "sha256": "c45c2e5c514a902a611eac606d0553278429af8cba3ac77d993a0a58a38a565a",
+          "size": 302769,
+          "publishedAt": "2026-12-19T17:01:39Z",
           "changelog": "首个正式版：附近车辆地图与运营区、扫码识车、查车响铃与解锁、还车复核、临时停车（默认 9 分钟自动还车并重新解锁）、骑行记录/轨迹/计费明细、骑行卡与账户管理，并接入全局骑行底栏。"
         }
       ]
