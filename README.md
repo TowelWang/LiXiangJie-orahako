@@ -1,11 +1,11 @@
 # 理享界 · Orahako 插件
 
-> 校园共享滑板车助手 · 附近找车、扫码解锁、响铃寻车、临时停车到点自动还车、骑行记录与轨迹
+> 校园享车助手 · （需购卡）附近找车、扫码解锁、响铃寻车、临时停车到点自动还车、骑行记录与轨迹
 
-把共享滑板车助手搬进 Orahako：不用开电脑挂服务，在手机上直接看附近有哪些车、扫码解锁、还车，临时停车时按原版逻辑每 9 分钟自动还车并重新解锁保号。
+把校园享车助手搬进 Orahako：需先在官方渠道购买骑行卡（次卡 / 月卡等）后使用；不用开电脑挂服务，在手机上直接看附近有哪些车、扫码解锁、还车，临时停车时按原版逻辑每 9 分钟自动还车并重新解锁保号。
 
 - 插件 ID：`cn.lixiangjie.terminal`
-- 版本：`1.0.0`（API v1，`minAppVersion: 0.7.0`）
+- 版本：`1.0.1`（API v1，`minAppVersion: 0.7.0`；1.0.0 已上架，1.0.1 更新了市场简介并兼容 Token 前缀大小写）
 - 平台：`*`（Web / Android / Windows / macOS / Linux）
 - 分类：`campus`（校园生活）、`general`（功能）
 
@@ -37,13 +37,13 @@
 
 ## 安装
 
-1. 从 [Releases](../../releases) 或社区市场下载 `cn.lixiangjie.terminal-1.0.0.zip`（或本地执行 `npm run pack` 生成）。
+1. 从 [Releases](../../releases) 或社区市场下载 `cn.lixiangjie.terminal-1.0.1.zip`（或本地执行 `npm run pack` 生成）。
 2. 打开 Orahako → 插件管理 → 安装本地插件，选择该 ZIP。
 3. 进入「理享界」任意页面，粘贴车辆账号的 Token 并登录。
 
 ### 如何获取 Token
 
-在已登录车辆账号的官方小程序 / App 中抓包，可得到形如 `TOKEN:{accountId}:{userId}:{uuid}` 的字符串（原桌面端的「自动抓取」依赖系统代理与证书，属于桌面壳专属能力，本插件不包含）。Token 仅保存在宿主提供的加密存储中，不会写入日志或打包产物。
+在已登录车辆账号的官方小程序 / App 中抓包，可得到形如 `TOKEN:{accountId}:{userId}:{uuid}` 的字符串；前缀不区分大小写，粘贴 `token:` / `Token:` 等写法会自动规范为 `TOKEN:`（原桌面端的「自动抓取」依赖系统代理与证书，属于桌面壳专属能力，本插件不包含）。Token 仅保存在宿主提供的加密存储中，不会写入日志或打包产物。
 
 ## 权限与网络披露
 
@@ -60,7 +60,7 @@
 npm install
 npm run typecheck       # TypeScript 严格检查
 npm test                # 23 项单元 + SSR 渲染测试
-npm run pack            # 生成 cn.lixiangjie.terminal-1.0.0.zip（dist/index.js、dist/index.css、dist/tailwind.css、assets/icon.png、manifest.json）
+npm run pack            # 生成 cn.lixiangjie.terminal-1.0.1.zip（dist/index.js、dist/index.css、dist/tailwind.css、assets/icon.png、manifest.json）
 npm run inspect         # 查看打包后的 manifest 与 releaseMetadata
 npm run shots           # 重新生成 market/screenshots/*.png（需本机 Chrome）
 npm run market:build    # 由 ZIP 生成 market/plugins.json 与注册表条目
@@ -91,7 +91,7 @@ tests/               单元测试与 SSR 渲染冒烟测试
 | 字段 | 值 |
 | --- | --- |
 | `id` / `name` | `cn.lixiangjie.terminal` / 理享界 |
-| `summary` | 校园共享滑板车助手 · 附近找车、扫码解锁、响铃寻车、临时停车到点自动还车、骑行记录与轨迹 |
+| `summary` | 校园享车助手 · （需购卡）附近找车、扫码解锁、响铃寻车、临时停车到点自动还车、骑行记录与轨迹 |
 | `author` | TowelWang |
 | `icon` | `assets/icon.png`（已打包在 ZIP 内） |
 | `categories` | `campus`、`general` |

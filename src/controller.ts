@@ -28,6 +28,7 @@ import {
   haversine,
   isValidToken,
   maskToken,
+  normalizeToken,
   nowSec,
   todayKey,
 } from "./utils"
@@ -416,7 +417,7 @@ export class XlbController {
   async login(raw: string): Promise<boolean> {
     this.update({ loginBusy: true, loginError: "" })
     const text = String(raw || "").trim()
-    const extracted = extractToken(text) || text
+    const extracted = normalizeToken(extractToken(text) || text)
     if (!extracted) {
       this.update({ loginBusy: false, loginError: "先把 Token 粘进来" })
       return false

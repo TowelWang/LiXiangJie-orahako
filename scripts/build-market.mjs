@@ -56,8 +56,20 @@ const sourceRef = args["source-ref"]
 const trust = args.trust === "unreviewed" ? "unreviewed" : "verified"
 const publishedAt = args["published-at"] ?? new Date().toISOString().replace(/\.\d{3}Z$/, "Z")
 
-const DEFAULT_CHANGELOG =
+const FIRST_RELEASE_CHANGELOG =
   "首个正式版：附近车辆地图与运营区、扫码识车、查车响铃与解锁、还车复核、临时停车（默认 9 分钟自动还车并重新解锁）、骑行记录/轨迹/计费明细、骑行卡与账户管理，并接入全局骑行底栏。"
+
+async function readOlderRegistryVersions(pluginId, nextVersion) {
+  // 已发布的 plugins/<id>.json（通常同步自注册表 upstream/main）里的历史版本必须原样保留
+  const entryPath = path.join(REGISTRY_DIR, `${pluginId}.json`)
+  try {
+    const existing = JSON.parse(await readFile(entryPath, "utf8"))
+    if (!Array.isArray(existing.versions)) return []
+    return existing.versions.filter((entry) => entry && entry.version !== nextVersion)
+  } catch {
+    return []
+  }
+}
 
 async function main() {
   const pluginId = "cn.lixiangjie.terminal"
@@ -77,7 +89,9 @@ async function main() {
   const meta = archive.releaseMetadata
 
   const zipUrl = `https://orahako-cdn.uwen.me/plugins/${archive.id}/${archive.version}.zip`
-  const changelog = args.changelog ?? DEFAULT_CHANGELOG
+  const changelog =
+    args.changelog ?? (archive.version === "1.0.0" ? FIRST_RELEASE_CHANGELOG : "")
+  const olderVersions = await readOlderRegistryVersions(pluginId, archive.version)
 
   // 与 SDK / 注册表字段顺序保持一致
   const release = {
@@ -97,8 +111,13 @@ async function main() {
     sha256: archive.sha256,
     size: archive.size,
     publishedAt,
-    changelog,
+    ...(changelog ? { changelog } : {}),
   }
+
+  const publicOlderVersions = olderVersions.map((entry) => {
+    const { sourceRef: _ignored, ...publicEntry } = entry
+    return publicEntry
+  })
 
   const plugin = {
     id: archive.id,
@@ -110,7 +129,7 @@ async function main() {
     ...(homepage ? { homepage } : {}),
     ...(icon ? { icon } : {}),
     categories: [...categories],
-    versions: [release],
+    versions: [release, ...publicOlderVersions],
   }
 
   const index = {
@@ -137,6 +156,7 @@ async function main() {
         ...release,
         sourceRef: sourceRef ?? "<发布提交的 commit SHA>",
       },
+      ...olderVersions,
     ],
   }
 

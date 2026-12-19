@@ -25,6 +25,7 @@ import {
   haversine,
   moneyYuan,
   normalizeMileage,
+  normalizeToken,
   nowSec,
   parseDt,
   pickPoint,
@@ -99,7 +100,7 @@ export class XlbApi {
     config: XlbConfig = { ...DEFAULT_CONFIG }
   ) {
     this.http = http
-    this.token = token
+    this.token = normalizeToken(token)
     this.config = { ...config }
   }
 

@@ -15,7 +15,7 @@ import {
 import type { XlbController } from "../controller"
 import type { OccupyMode, OccupyPhase, XlbStep } from "../types"
 import type { XlbTranslate } from "../ui-types"
-import { extractToken, isValidToken } from "../utils"
+import { extractToken, isValidToken, normalizeToken } from "../utils"
 
 type T = XlbTranslate["t"]
 
@@ -37,7 +37,7 @@ export function LoginView({
       setLocalError(t("login.empty"))
       return
     }
-    const token = extractToken(text) || text
+    const token = normalizeToken(extractToken(text) || text)
     if (!isValidToken(token)) {
       setLocalError(t("login.invalid"))
       return

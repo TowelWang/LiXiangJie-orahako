@@ -14,6 +14,7 @@ import {
   maskToken,
   moneyYuan,
   normalizeMileage,
+  normalizeToken,
   parseDt,
   tokenAccountId,
   tokenUserId,
@@ -96,6 +97,27 @@ test("token 解析与脱敏", () => {
   assert.equal(tokenUserId(TOKEN), "456")
   assert.equal(maskToken(TOKEN), "TOKEN:123:456:aaaa-****-****-****-eeee")
   assert.equal(maskToken(""), "")
+
+  // TOKEN 前缀大小写兼容：token: / Token: / tOkEn: 都能识别，并统一规范为大写 TOKEN:
+  const lower = TOKEN.replace("TOKEN:", "token:")
+  const mixed = TOKEN.replace("TOKEN:", "ToKeN:")
+  assert.equal(normalizeToken(lower), TOKEN)
+  assert.equal(normalizeToken(mixed), TOKEN)
+  assert.equal(normalizeToken(TOKEN), TOKEN)
+  assert.equal(extractToken(lower), TOKEN)
+  assert.equal(extractToken(mixed), TOKEN)
+  assert.equal(extractToken(`https://client3.uqbike.cn/x?token=${lower}&a=1`), TOKEN)
+  assert.equal(extractToken("https://x/?token=token%3A123%3A456%3Aaaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"), TOKEN)
+  assert.equal(extractToken("https://x/?token=ToKeN%3A123%3A456%3Aaaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"), TOKEN)
+  assert.equal(extractToken("token=TOKEN%3A123%3A456%3Aaaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"), TOKEN)
+  assert.equal(isValidToken(lower), true)
+  assert.equal(isValidToken(mixed), true)
+  assert.equal(isValidToken("token:1:2"), false)
+  assert.equal(tokenAccountId(lower), "123")
+  assert.equal(tokenUserId(mixed), "456")
+  assert.equal(maskToken(lower), "TOKEN:123:456:aaaa-****-****-****-eeee")
+  // 不是 token=... 形态的 %3A 编码串不会被误拼成 Token
+  assert.equal(extractToken("xx=token%3A123%3A456%3Aaaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"), null)
 })
 
 test("extractCode 从二维码文本里抠车码", () => {

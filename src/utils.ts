@@ -276,48 +276,57 @@ export function estimateFee(fee: JsonObject | null | undefined, minutes: number)
 
 /* ------------------------- Token / 车码 ------------------------- */
 
+/** 统一 Token 前缀为规范的大写 `TOKEN:`（兼容用户粘贴 `token:` / `Token:` 等大小写写法） */
+export function normalizeToken(raw: string): string {
+  const text = String(raw ?? "").trim()
+  return /^token:/i.test(text) ? `TOKEN:${text.slice(6)}` : text
+}
+
 export function tokenAccountId(token: string): string {
-  const m = /^TOKEN:(\d+):/.exec(token || "")
+  const m = /^TOKEN:(\d+):/i.exec(normalizeToken(token))
   return m ? m[1] : ""
 }
 
 export function tokenUserId(token: string): string {
-  const m = /^TOKEN:\d+:(\d+):/.exec(token || "")
+  const m = /^TOKEN:\d+:(\d+):/i.exec(normalizeToken(token))
   return m ? m[1] : ""
 }
 
 /** TOKEN:{账户}:{用户}:{uuid} -> 只留头尾，uuid 中间打码 */
 export function maskToken(tok: string): string {
   if (!tok) return ""
+  const normalized = normalizeToken(tok)
   try {
-    const idx = tok.lastIndexOf(":")
-    const head = tok.slice(0, idx)
-    let uuid = tok.slice(idx + 1)
+    const idx = normalized.lastIndexOf(":")
+    const head = normalized.slice(0, idx)
+    let uuid = normalized.slice(idx + 1)
     if (uuid.length >= 12) uuid = `${uuid.slice(0, 4)}-****-****-****-${uuid.slice(-4)}`
     else if (uuid.length > 6) uuid = `${uuid.slice(0, 2)}****${uuid.slice(-2)}`
     return `${head}:${uuid}`
   } catch {
-    return tok.length > 10 ? `${tok.slice(0, 8)}…` : "***"
+    return normalized.length > 10 ? `${normalized.slice(0, 8)}…` : "***"
   }
 }
 
-/** 从抓包文本里抠出 token，兼容明文与 URL 编码两种形态，取最后一个（最新） */
+/** 从抓包文本里抠出 token，兼容明文与 URL 编码两种形态，前缀不区分大小写，取最后一个（最新） */
 export function extractToken(text: string): string | null {
   if (!text) return null
   const trimmed = text.trim()
-  if (/^TOKEN:\d+:\d+:[0-9a-fA-F-]{36}$/.test(trimmed)) return trimmed
-  const hits = trimmed.match(/TOKEN:\d+:\d+:[0-9a-fA-F-]{36}/g)
-  if (hits && hits.length) return hits[hits.length - 1]
-  const enc = [...trimmed.matchAll(/token=TOKEN%3A(\d+)%3A(\d+)%3A([0-9a-fA-F-]{36})/gi)]
+  if (/^TOKEN:\d+:\d+:[0-9a-fA-F-]{36}$/i.test(trimmed)) return normalizeToken(trimmed)
+  const hits = trimmed.match(/TOKEN:\d+:\d+:[0-9a-fA-F-]{36}/gi)
+  if (hits && hits.length) return normalizeToken(hits[hits.length - 1])
+  const enc = [...trimmed.matchAll(/token=([A-Za-z]{5})%3A(\d+)%3A(\d+)%3A([0-9a-fA-F-]{36})/gi)].filter(
+    (m) => m[1].toLowerCase() === "token"
+  )
   if (enc.length) {
     const last = enc[enc.length - 1]
-    return `TOKEN:${last[1]}:${last[2]}:${last[3]}`
+    return `TOKEN:${last[2]}:${last[3]}:${last[4]}`
   }
   return null
 }
 
 export function isValidToken(token: string): boolean {
-  return token.startsWith("TOKEN:") && token.split(":").length === 4
+  return /^TOKEN:[^:\s]+:[^:\s]+:[^:\s]+$/.test(normalizeToken(token))
 }
 
 /** 车身二维码里可能是纯 8 位车码，也可能是带 code=xxx 的链接，统一抠出数字 */
