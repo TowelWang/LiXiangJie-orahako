@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T16:35:16Z",
+  "updatedAt": "2026-12-19T16:38:51Z",
   "plugins": [
     {
       "id": "cn.xiaoluban.terminal",
@@ -8,6 +8,8 @@
       "summary": "燕山大学小鲁班滑板车助手 · 附近找车、扫码解锁、响铃寻车、临时停车保号、骑行记录与轨迹",
       "author": "小鲁班终端",
       "trust": "unreviewed",
+      "repository": "TowelWang/LiXiangJie-orahako",
+      "homepage": "https://github.com/TowelWang/LiXiangJie-orahako",
       "icon": "assets/icon.png",
       "categories": [
         "campus",
@@ -38,7 +40,7 @@
           "zipUrl": "https://orahako-cdn.uwen.me/plugins/cn.xiaoluban.terminal/1.0.0.zip",
           "sha256": "d1a2c6b238a9e558beef5ce8c9f3817434ed23b3e56a591e724c2ce8ff83bde2",
           "size": 304074,
-          "publishedAt": "2026-12-19T16:35:16Z",
+          "publishedAt": "2026-12-19T16:38:51Z",
           "changelog": "首个正式版：附近车辆地图与运营区、扫码识车、查车响铃与解锁、还车复核、临时停车保号与占用循环、骑行记录/轨迹/计费明细、骑行卡与账户管理，并接入全局骑行底栏。"
         }
       ]
