@@ -8,10 +8,25 @@
  *   node scripts/build-market.mjs
  *   node scripts/build-market.mjs --repository <owner/repo> --source-ref <commit-sha> [--homepage <url>] [--trust verified]
  */
+import { createHash } from "node:crypto"
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { inspectPluginArchive } from "@orahako/cli"
+import { unzipSync, zipSync } from "fflate"
+
+// 注册表会用固定 1980-01-01 mtime、按路径排序、level 9 重新打包源码构建产物（fflate zipSync），
+// 再以规范 ZIP 的 sha256/size 校验条目；这里先做同样的规范化，保证本地包与注册表构建逐字节一致。
+const CANONICAL_MTIME = new Date(1980, 0, 1, 0, 0, 0)
+
+function canonicalizeZip(bytes) {
+  const files = unzipSync(bytes)
+  const ordered = {}
+  for (const name of Object.keys(files).sort()) {
+    ordered[name] = [files[name], { level: 9, mtime: CANONICAL_MTIME }]
+  }
+  return zipSync(ordered)
+}
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, "..")
@@ -48,7 +63,16 @@ async function main() {
   const pluginId = "cn.lixiangjie.terminal"
   const manifest = JSON.parse(await readFile(path.join(ROOT, "manifest.json"), "utf8"))
   const zipName = `${pluginId}-${manifest.version}.zip`
-  const archive = await inspectPluginArchive(path.join(ROOT, zipName))
+  const zipPath = path.join(ROOT, zipName)
+  const rawBytes = new Uint8Array(await readFile(zipPath))
+  const canonicalBytes = canonicalizeZip(rawBytes)
+  const rawSha = createHash("sha256").update(rawBytes).digest("hex")
+  const canonicalSha = createHash("sha256").update(canonicalBytes).digest("hex")
+  if (rawSha !== canonicalSha) {
+    await writeFile(zipPath, canonicalBytes)
+    console.log(`canonicalized ${zipName}: ${rawSha.slice(0, 12)}… -> ${canonicalSha.slice(0, 12)}…`)
+  }
+  const archive = await inspectPluginArchive(zipPath)
   const { name, description: summary, author, icon, categories } = archive.manifest
   const meta = archive.releaseMetadata
 
