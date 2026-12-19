@@ -112,6 +112,7 @@ const { ProfilePage } = await import("../src/pages/ProfilePage")
 const { RidingDock } = await import("../src/ui/RidingDock")
 
 const t = createTranslator(xlbDictionary, () => "zh")
+const tEn = createTranslator(xlbDictionary, () => "en")
 
 function makeController(): InstanceType<typeof XlbController> {
   return new XlbController({ http, storage })
@@ -139,6 +140,10 @@ function makeProps(controller: InstanceType<typeof XlbController>): XlbPageProps
 
 function render(Component: ComponentType<XlbPageProps>, props: XlbPageProps): string {
   return renderToStaticMarkup(createElement(Component, props))
+}
+
+function makePropsEn(controller: InstanceType<typeof XlbController>): XlbPageProps {
+  return { ...makeProps(controller), t: castValue<XlbPageProps["t"]>(tEn), locale: "en" }
 }
 
 function fillLoggedIn(controller: InstanceType<typeof XlbController>): void {
@@ -190,7 +195,7 @@ function fillLoggedIn(controller: InstanceType<typeof XlbController>): void {
       ],
     },
     area: {
-      name: "燕山大学",
+      name: "示例区域",
       id: 1,
       center: { lat: 39.9345, lng: 119.6106 },
       points: [
@@ -277,46 +282,49 @@ test("未登录时四个页面都显示登录视图", () => {
   const props = makeProps(controller)
   for (const Page of [NearbyPage, UsePage, HistoryPage, ProfilePage]) {
     const html = render(Page, props)
-    assert.ok(html.includes("登录小鲁班账号"), `${Page.name} should render login view`)
+    assert.ok(html.includes("登录车辆账号"), `${Page.name} should render login view`)
     assert.ok(html.includes("验证并登录"))
   }
 })
 
-test("附近页：地图容器、统计、车辆列表与扫码入口", () => {
+test("附近页：地图、车辆列表与扫码入口，已去掉半径/统计/运营区/列表头", () => {
   const controller = makeController()
   fillLoggedIn(controller)
   const html = render(NearbyPage, makeProps(controller))
   assert.ok(html.includes("xlb-map"), "map container missing")
-  assert.ok(html.includes("车辆列表"))
   assert.ok(html.includes("11111111"))
   assert.ok(html.includes("22222222"))
-  assert.ok(html.includes("可骑 2 辆"))
-  assert.ok(html.includes("已隐藏 3 辆"))
-  assert.ok(html.includes("燕山大学"))
   assert.ok(html.includes("扫码"))
+  for (const removed of ["搜索半径", "可骑 2 辆", "已隐藏", "运营区", "车辆列表", "蓝点为可骑", "10.0 km"]) {
+    assert.ok(!html.includes(removed), `nearby page should not render "${removed}"`)
+  }
 })
 
-test("用车页：订单计时、还车/保号按钮、扫码与解锁", () => {
+test("用车页：骑行中只有临时停车/还车，没有周期选择与启动占用循环", () => {
   const controller = makeController()
   fillLoggedIn(controller)
   const html = render(UsePage, makeProps(controller))
   assert.ok(html.includes("ORD123"))
   assert.ok(html.includes("11111111"))
+  assert.ok(html.includes("当前订单"))
+  assert.ok(html.includes("临时停车"))
   assert.ok(html.includes("还车"))
-  assert.ok(html.includes("临时停车并保号"))
-  assert.ok(html.includes("启动占用循环"))
   assert.ok(html.includes("扫码识车"))
   assert.ok(html.includes("直接解锁"))
   assert.ok(html.includes("10:0"), "elapsed timer should be rendered")
+  for (const removed of ["临时停车并保号", "启动占用循环", "保号周期", "占用循环", "仅临时停车"]) {
+    assert.ok(!html.includes(removed), `use page should not render "${removed}"`)
+  }
 })
 
-test("用车页：保号循环面板与日志", () => {
+test("用车页：临时停车循环面板沿用原版（轮次、倒计时、进度、日志、继续骑行/还车）", () => {
   const controller = makeController()
   fillLoggedIn(controller)
   const nowSec = Math.floor(Date.now() / 1000)
   const base = controller.state.getSnapshot()
   controller.state.set({
     ...base,
+    order: base.order ? { ...base.order, parked: true } : null,
     occupy: {
       ...base.occupy,
       active: true,
@@ -327,7 +335,7 @@ test("用车页：保号循环面板与日志", () => {
       cycle: 2,
       phase: "parking",
       phase_text: "临时停车中",
-      started_at: nowSec - 120,
+      started_at: nowSec - 320,
       next_at: nowSec + 300,
       order_no: "ORD123",
       order_start_ts: nowSec - 120,
@@ -341,11 +349,17 @@ test("用车页：保号循环面板与日志", () => {
     },
   })
   const html = render(UsePage, makeProps(controller))
-  assert.ok(html.includes("运行日志"))
+  assert.ok(html.includes("临时停车中 · 第 3 轮"))
+  assert.ok(html.includes("后还车"))
+  assert.ok(html.includes("每 9 分钟一轮"))
+  assert.ok(html.includes("已持续 20 分钟"))
+  assert.ok(html.includes("当前：临时停车中"))
   assert.ok(html.includes("已解锁，订单 ORD123"))
-  assert.ok(html.includes("停止保号，继续骑"))
-  assert.ok(html.includes("停止循环并还车"))
-  assert.ok(html.includes("保号循环"))
+  assert.ok(html.includes("继续骑行"))
+  assert.ok(html.includes("还车"))
+  assert.ok(!html.includes("运行日志"))
+  assert.ok(!html.includes("停止循环并还车"))
+  assert.ok(!html.includes("当前订单"), "循环激活时不再叠加当前订单卡片")
 })
 
 test("记录页：列表渲染与统计", () => {
@@ -359,29 +373,80 @@ test("记录页：列表渲染与统计", () => {
   assert.ok(html.includes("已经到底了"))
 })
 
-test("我的页：用户信息、今日统计、骑行卡与脱敏 Token", () => {
+test("我的页：用户信息、今日统计、可用次数、骑行卡与脱敏 Token", () => {
   const controller = makeController()
   fillLoggedIn(controller)
   const html = render(ProfilePage, makeProps(controller))
   assert.ok(html.includes("13800001111"))
   assert.ok(html.includes("校园月卡"))
   assert.ok(html.includes("剩余 20/30 次"))
+  assert.ok(html.includes("可用次数"))
+  assert.ok(html.includes(">20</span>"), "可用次数应等于有效骑行卡剩余次数之和")
+  assert.ok(!html.includes("未读消息"))
   assert.ok(html.includes("TOKEN:123:456:aaaa-****-****-****-eeee"))
-  assert.ok(html.includes("恢复燕山大学默认位置"))
+  assert.ok(html.includes("恢复默认位置"))
   assert.ok(html.includes("退出登录"))
   assert.ok(!html.includes(TOKEN), "plain token must not be in default markup")
 })
 
-test("底部骑行条：有订单时显示计时与还车，未登录不渲染", () => {
+test("底部骑行条：原版悬浮条展示临时停车/继续骑行/还车与占用轮次，未登录不渲染", () => {
   const controller = makeController()
   fillLoggedIn(controller)
   const html = render(RidingDock, makeProps(controller))
   assert.ok(html.includes("11111111"))
+  assert.ok(html.includes("骑行中"))
+  assert.ok(html.includes("临时停车"))
   assert.ok(html.includes("还车"))
   assert.ok(html.includes("data-xlb-dock"))
+
+  const looping = makeController()
+  fillLoggedIn(looping)
+  const nowSec = Math.floor(Date.now() / 1000)
+  const base = looping.state.getSnapshot()
+  looping.state.set({
+    ...base,
+    order: base.order ? { ...base.order, parked: true } : null,
+    occupy: {
+      ...base.occupy,
+      active: true,
+      mode: "park",
+      mode_text: "临时停车保号",
+      user_code: "11111111",
+      cycle_minutes: 9,
+      cycle: 1,
+      phase: "parking",
+      phase_text: "临时停车中",
+      started_at: nowSec - 400,
+      next_at: nowSec + 219,
+      order_no: "ORD123",
+      order_start_ts: nowSec - 642,
+      parking: true,
+      parked_since: nowSec - 321,
+      last_error: "",
+      logs: [],
+    },
+  })
+  const html2 = render(RidingDock, makeProps(looping))
+  assert.ok(html2.includes("临时停车中"))
+  assert.ok(html2.includes("保号 2 轮"))
+  assert.ok(html2.includes("继续骑行"))
 
   const anon = makeController()
   anon.state.set({ ...anon.state.getSnapshot(), hydrated: true })
   const empty = render(RidingDock, makeProps(anon))
   assert.equal(empty, "")
+})
+
+test("前端文案不含旧品牌与校名（中英文），插件名称为理享界", () => {
+  assert.equal(t("nav.title"), "理享界")
+  assert.equal(tEn("nav.title"), "Lixiangjie")
+  const controller = makeController()
+  fillLoggedIn(controller)
+  const components = [NearbyPage, UsePage, HistoryPage, ProfilePage, RidingDock]
+  const zh = components.map((C) => render(C, makeProps(controller))).join("\n")
+  const en = components.map((C) => render(C, makePropsEn(controller))).join("\n")
+  for (const banned of ["小鲁班", "燕山大学", "YSU", "Yanshan", "Xiaoluban", "xiaoluban"]) {
+    assert.ok(!zh.includes(banned), `zh markup should not contain "${banned}"`)
+    assert.ok(!en.includes(banned), `en markup should not contain "${banned}"`)
+  }
 })

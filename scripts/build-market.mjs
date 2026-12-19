@@ -1,7 +1,7 @@
 /*
  * 根据已打包的 ZIP 生成市场发布元数据：
  *   market/plugins.json                                本地市场索引草稿（供 orahako verify-market 校验）
- *   market/registry/cn.xiaoluban.terminal.json         提交到 orahako-community/plugin-registry 的 plugins/<id>.json
+ *   market/registry/cn.lixiangjie.terminal.json         提交到 orahako-community/plugin-registry 的 plugins/<id>.json
  *   （未提供 --repository / --source-ref 时改为输出 market/registry-entry.template.json 模板）
  *
  * 用法：
@@ -41,10 +41,10 @@ const trust = args.trust === "verified" ? "verified" : "unreviewed"
 const publishedAt = args["published-at"] ?? new Date().toISOString().replace(/\.\d{3}Z$/, "Z")
 
 const DEFAULT_CHANGELOG =
-  "首个正式版：附近车辆地图与运营区、扫码识车、查车响铃与解锁、还车复核、临时停车保号与占用循环、骑行记录/轨迹/计费明细、骑行卡与账户管理，并接入全局骑行底栏。"
+  "首个正式版：附近车辆地图与运营区、扫码识车、查车响铃与解锁、还车复核、临时停车（默认 9 分钟自动还车并重新解锁）、骑行记录/轨迹/计费明细、骑行卡与账户管理，并接入全局骑行底栏。"
 
 async function main() {
-  const pluginId = "cn.xiaoluban.terminal"
+  const pluginId = "cn.lixiangjie.terminal"
   const manifest = JSON.parse(await readFile(path.join(ROOT, "manifest.json"), "utf8"))
   const zipName = `${pluginId}-${manifest.version}.zip`
   const archive = await inspectPluginArchive(path.join(ROOT, zipName))

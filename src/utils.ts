@@ -1,7 +1,7 @@
 import type { JsonObject, Point, XlbConfig } from "./types"
 
 export const DEFAULT_CONFIG: XlbConfig = {
-  // 燕山大学（WGS-84，接口要的就是 GPS 原始坐标，不需要 GCJ-02 纠偏）
+  // 默认站点坐标（WGS-84，接口要的就是 GPS 原始坐标，不需要 GCJ-02 纠偏）
   lat: 39.93450164794922,
   lng: 119.61062622070312,
   radius: 3000,

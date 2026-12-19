@@ -30,8 +30,6 @@ import { LeafletMap, type MapMarker } from "../ui/LeafletMap"
 import { MachineDetailSheet } from "../ui/MachineDetailSheet"
 import { ScannerOverlay } from "../ui/ScannerOverlay"
 
-const RADIUS_OPTIONS = [500, 1000, 2000, 3000, 5000, 10000]
-
 export function NearbyPage(props: XlbPageProps) {
   const { t, locale, act, goUse } = props
   const xlb = props.useXlb()
@@ -137,7 +135,7 @@ export function NearbyPage(props: XlbPageProps) {
         : t("nearby.centerDefault")
 
   return (
-    <div className="flex flex-col gap-4" data-page="xiaoluban-nearby">
+    <div className="flex flex-col gap-4" data-page="lixiangjie-nearby">
       <form className="flex items-center gap-2" onSubmit={submitCode}>
         <Input
           value={codeInput}
@@ -230,62 +228,6 @@ export function NearbyPage(props: XlbPageProps) {
             </Button>
           </div>
         </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-xs text-muted-foreground">{t("nearby.radiusLabel")}</span>
-        {RADIUS_OPTIONS.map((radius) => {
-          const active = xlb.config.radius === radius
-          return (
-            <Button
-              key={radius}
-              type="button"
-              size="xs"
-              variant={active ? "default" : "outline"}
-              className="h-7 rounded-full px-2.5 text-xs"
-              onClick={() => act.setRadius(radius)}
-            >
-              {fmtDistance(radius)}
-            </Button>
-          )
-        })}
-      </div>
-
-      {nearby ? (
-        <div className="flex flex-col gap-1.5">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-sm font-medium">
-              {t("nearby.summary", {
-                radius: fmtDistance(nearby.radius),
-                rideable: nearby.rideable,
-                total: nearby.total,
-              })}
-            </span>
-            {nearby.hidden > 0 ? (
-              <span className="text-xs text-muted-foreground">
-                {t("nearby.hiddenNote", { hidden: nearby.hidden })}
-              </span>
-            ) : null}
-          </div>
-          {nearby.expanded_from && nearby.expanded_to ? (
-            <span className="text-xs text-amber-700 dark:text-amber-400">
-              {t("nearby.expandedNote", {
-                from: fmtDistance(nearby.expanded_from),
-                to: fmtDistance(nearby.expanded_to),
-              })}
-            </span>
-          ) : null}
-          {xlb.area?.name ? (
-            <span className="text-xs text-muted-foreground">{t("nearby.areaName", { name: xlb.area.name })}</span>
-          ) : null}
-        </div>
-      ) : null}
-
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-          {t("nearby.listTitle")}
-        </h2>
-        <span className="text-[11px] text-muted-foreground">{t("nearby.legend")}</span>
       </div>
 
       {xlb.nearbyLoading && !nearby ? (

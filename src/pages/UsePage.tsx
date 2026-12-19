@@ -1,15 +1,5 @@
 import { useState, type FormEvent } from "react"
-import {
-  Bell,
-  Bike,
-  PauseCircle,
-  PlayCircle,
-  Repeat,
-  ScanLine,
-  Search,
-  Timer,
-  Unlock,
-} from "lucide-react"
+import { Bell, Bike, ScanLine, Search, Unlock } from "lucide-react"
 import { toast } from "sonner"
 import {
   Badge,
@@ -18,22 +8,14 @@ import {
   CardContent,
   Input,
   LoadingCards,
-  Separator,
   cn,
 } from "@orahako/ui-primitives"
-import { DEFAULT_CYCLE_MIN, MAX_CYCLE_MIN, MIN_CYCLE_MIN, RING_NEAR_THRESHOLD, computeLiveElapsed } from "../controller"
+import { DEFAULT_CYCLE_MIN, RING_NEAR_THRESHOLD, computeLiveElapsed } from "../controller"
 import type { XlbPageProps } from "../ui-types"
-import { fmtDuration, stamp } from "../utils"
-import { LoginView, UnlockIssueAlert, modeLabel, phaseLabel } from "../ui/common"
+import { fmtDuration, timeOfDay } from "../utils"
+import { LoginView, UnlockIssueAlert, phaseLabel } from "../ui/common"
 import { MachineDetailSheet } from "../ui/MachineDetailSheet"
 import { ScannerOverlay } from "../ui/ScannerOverlay"
-
-const CYCLE_OPTIONS = [3, 5, 9, 15, 30]
-
-function clampCycle(value: number): number {
-  if (!Number.isFinite(value)) return DEFAULT_CYCLE_MIN
-  return Math.min(MAX_CYCLE_MIN, Math.max(MIN_CYCLE_MIN, Math.trunc(value)))
-}
 
 export function UsePage(props: XlbPageProps) {
   const { t, locale, act } = props
@@ -42,8 +24,7 @@ export function UsePage(props: XlbPageProps) {
 
   const [codeInput, setCodeInput] = useState("")
   const [scanOpen, setScanOpen] = useState(false)
-  const [cycleMin, setCycleMin] = useState(DEFAULT_CYCLE_MIN)
-  const [holdBusy, setHoldBusy] = useState<"" | "return" | "keep">("")
+  const [holdBusy, setHoldBusy] = useState<"" | "keep" | "return">("")
 
   if (!xlb.hydrated) return <LoadingCards count={3} />
   if (!xlb.loggedIn) {
@@ -56,11 +37,15 @@ export function UsePage(props: XlbPageProps) {
   const ringMuted = xlb.ringMuteUntil > nowMs
   const nearRing = Boolean(order && elapsed >= RING_NEAR_THRESHOLD)
   const nowSec = Math.floor(nowMs / 1000)
-  const occRemain = occ.active && occ.next_at > 0 ? Math.max(0, occ.next_at - nowSec) : 0
-  const occElapsed = occ.active && occ.order_start_ts > 0 ? Math.max(0, nowSec - occ.order_start_ts) : 0
-  const cycle = clampCycle(cycleMin)
+  const cycleMin = Math.max(1, Number(occ.cycle_minutes) || DEFAULT_CYCLE_MIN)
+  const cycleSec = cycleMin * 60
+  const remainSec = occ.active && occ.next_at > 0 ? Math.max(0, occ.next_at - nowSec) : 0
+  const progress = occ.active ? Math.min(100, Math.max(0, (1 - remainSec / cycleSec) * 100)) : 0
+  const inCycle = occ.order_start_ts > 0 ? Math.max(0, nowSec - occ.order_start_ts) : 0
+  const lastedMin = Math.floor((Number(occ.cycle || 0) * cycleSec + inCycle) / 60)
+  const round = Number(occ.cycle || 0) + 1
   const code = codeInput.trim()
-  const recentLogs = occ.logs.slice(-8).reverse()
+  const recentLogs = occ.logs.slice(-5)
 
   const submitQuery = (event: FormEvent) => {
     event.preventDefault()
@@ -71,32 +56,115 @@ export function UsePage(props: XlbPageProps) {
     act.openDetail(code)
   }
 
-  const startOccupyLoop = async () => {
-    if (!order) return
-    const res = await act.startOccupy(order.user_code, cycle, "ride")
-    if (res.ok) toast.success(res.msg)
-    else toast.error(res.msg)
+  // 继续骑行（解除临时停车）与还车：循环激活时都先停循环，按钮期间防重复点击
+  const continueRide = async () => {
+    if (holdBusy) return
+    setHoldBusy("keep")
+    try {
+      await act.continueRide()
+    } finally {
+      setHoldBusy("")
+    }
   }
 
-  const stopHold = async (returnBike: boolean) => {
+  const returnBike = async () => {
     if (holdBusy) return
-    setHoldBusy(returnBike ? "return" : "keep")
+    setHoldBusy("return")
     try {
-      const res = await act.stopOccupy(returnBike)
-      if (res.ok) toast.success(res.msg)
-      else toast.error(res.msg)
+      await act.returnBike()
     } finally {
       setHoldBusy("")
     }
   }
 
   return (
-    <div className="flex flex-col gap-4" data-page="xiaoluban-use">
+    <div className="flex flex-col gap-4" data-page="lixiangjie-use">
       {xlb.unlockIssue ? (
         <UnlockIssueAlert t={t} issue={xlb.unlockIssue} onDismiss={() => act.dismissUnlockIssue()} />
       ) : null}
 
-      {order ? (
+      {occ.active ? (
+        /* 临时停车保号面板：沿用原版排版 —— 轮次 + 到点倒计时、进度条、周期统计、当前阶段、最近 5 条日志、继续骑行 / 还车 */
+        <Card className="border-0 ring-2 ring-primary/25">
+          <CardContent className="flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
+                <span className="inline-block size-2 shrink-0 animate-pulse rounded-full bg-emerald-500" />
+                <span className="truncate">
+                  {occ.mode === "park"
+                    ? t("use.occupyRound", { n: round })
+                    : t("use.occupyRoundRide", { n: round })}
+                </span>
+              </span>
+              <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-foreground/90">
+                {remainSec > 0
+                  ? t("use.returnIn", { time: fmtDuration(remainSec) })
+                  : t("use.returning")}
+              </span>
+            </div>
+
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-primary transition-[width] duration-500"
+                style={{ width: `${progress.toFixed(1)}%` }}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+              <span>{t("use.cyclePerRound", { n: cycleMin })}</span>
+              <span>{t("use.lastedMin", { n: lastedMin })}</span>
+            </div>
+
+            <div className="text-xs text-muted-foreground">
+              {t("use.currentPhase", { phase: phaseLabel(t, occ.phase) })}
+              {occ.last_error ? <span className="text-destructive"> · {occ.last_error}</span> : null}
+            </div>
+
+            {recentLogs.length > 0 ? (
+              <ul className="flex flex-col gap-1 rounded-xl bg-muted/40 p-2.5">
+                {recentLogs.map((log, index) => (
+                  <li key={`${log.t}-${index}`} className="flex items-start gap-2 text-xs">
+                    <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
+                      {timeOfDay(log.t)}
+                    </span>
+                    <span
+                      className={cn(
+                        "min-w-0 flex-1 break-words",
+                        log.ok ? "text-foreground/90" : "text-destructive"
+                      )}
+                    >
+                      {log.text}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                size="lg"
+                className="min-w-32 flex-1"
+                disabled={holdBusy !== "" || xlb.returning}
+                onClick={() => void continueRide()}
+              >
+                {t("use.continueRide")}
+              </Button>
+              <Button
+                type="button"
+                size="lg"
+                variant="destructive"
+                className="min-w-32 flex-1"
+                disabled={holdBusy !== "" || xlb.returning}
+                onClick={() => void returnBike()}
+              >
+                {holdBusy === "return" || xlb.returning ? t("use.returning") : t("use.returnBike")}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : order ? (
+        /* 当前订单卡片：骑行中给「临时停车 / 还车」，已临时停车给「继续骑行 / 还车」 */
         <Card
           className={cn(
             "border-0",
@@ -113,7 +181,7 @@ export function UsePage(props: XlbPageProps) {
                       order.parked ? "bg-amber-500" : "bg-primary"
                     )}
                   />
-                  {order.parked ? t("use.parked") : t("use.riding")}
+                  {order.parked ? t("use.parkedBilling") : t("use.currentOrder")}
                 </span>
                 <span className="font-mono text-3xl font-semibold tabular-nums">{fmtDuration(elapsed)}</span>
               </div>
@@ -135,24 +203,15 @@ export function UsePage(props: XlbPageProps) {
               {t("use.orderNo")}：{order.order_no || t("use.orderPending")}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                size="lg"
-                className="min-w-32 flex-1"
-                disabled={xlb.returning || xlb.parkingBusy}
-                onClick={() => void act.returnBike()}
-              >
-                {xlb.returning ? t("use.returning") : t("use.returnBike")}
-              </Button>
+            <div className="flex items-center gap-2">
               {order.parked ? (
                 <Button
                   type="button"
                   size="lg"
                   variant="outline"
                   className="min-w-32 flex-1"
-                  disabled={xlb.returning}
-                  onClick={() => void act.continueRide()}
+                  disabled={xlb.returning || xlb.parkingBusy}
+                  onClick={() => void continueRide()}
                 >
                   {t("use.continueRide")}
                 </Button>
@@ -163,11 +222,21 @@ export function UsePage(props: XlbPageProps) {
                   variant="outline"
                   className="min-w-32 flex-1"
                   disabled={xlb.parkingBusy || xlb.returning}
-                  onClick={() => void act.parkOrder(cycle)}
+                  onClick={() => void act.parkOrder(DEFAULT_CYCLE_MIN)}
                 >
-                  {xlb.parkingBusy ? t("use.parkAndHoldBusy") : t("use.parkAndHold")}
+                  {xlb.parkingBusy ? t("use.parkingBusy") : t("use.park")}
                 </Button>
               )}
+              <Button
+                type="button"
+                size="lg"
+                variant="destructive"
+                className="min-w-32 flex-1"
+                disabled={xlb.returning || xlb.parkingBusy}
+                onClick={() => void returnBike()}
+              >
+                {xlb.returning ? t("use.returning") : t("use.returnBike")}
+              </Button>
             </div>
 
             {nearRing || ringMuted ? (
@@ -192,163 +261,6 @@ export function UsePage(props: XlbPageProps) {
           </div>
         </div>
       )}
-
-      {occ.active ? (
-        <Card>
-          <CardContent className="flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-1.5 text-sm font-semibold">
-                <Timer className="size-4 text-primary" />
-                {t("use.occupyTitle")}
-              </h2>
-              <Badge variant="secondary" className="h-6 gap-1.5 px-2 text-xs">
-                <span className="font-mono">{occ.user_code}</span>
-                <span className="text-muted-foreground">·</span>
-                <span>{modeLabel(t, occ.mode)}</span>
-              </Badge>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div className="flex flex-col gap-0.5 rounded-xl bg-muted/50 px-3 py-2">
-                <span className="text-[11px] text-muted-foreground">{t("use.phase")}</span>
-                <span className="text-sm font-medium">{phaseLabel(t, occ.phase)}</span>
-              </div>
-              <div className="flex flex-col gap-0.5 rounded-xl bg-muted/50 px-3 py-2">
-                <span className="text-[11px] text-muted-foreground">{t("use.nextIn")}</span>
-                <span className="font-mono text-sm font-medium tabular-nums">
-                  {occRemain > 0 ? fmtDuration(occRemain) : "—"}
-                </span>
-              </div>
-              <div className="flex flex-col gap-0.5 rounded-xl bg-muted/50 px-3 py-2">
-                <span className="text-[11px] text-muted-foreground">{t("use.cycleElapsed")}</span>
-                <span className="font-mono text-sm font-medium tabular-nums">
-                  {occ.order_start_ts > 0 ? fmtDuration(occElapsed) : "—"}
-                </span>
-              </div>
-              <div className="flex flex-col gap-0.5 rounded-xl bg-muted/50 px-3 py-2">
-                <span className="text-[11px] text-muted-foreground">{t("use.cycle")}</span>
-                <span className="text-sm font-medium">{t("use.cycleValueN", { n: occ.cycle })}</span>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-muted-foreground">{t("use.logs")}</span>
-              {recentLogs.length > 0 ? (
-                <ul className="flex max-h-44 flex-col gap-1 overflow-y-auto rounded-xl bg-muted/40 p-2.5">
-                  {recentLogs.map((log, index) => (
-                    <li key={`${log.t}-${index}`} className="flex items-start gap-2 text-xs">
-                      <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
-                        {stamp(log.t * 1000)}
-                      </span>
-                      <span
-                        className={cn(
-                          "min-w-0 flex-1 break-words",
-                          log.ok ? "text-foreground/90" : "text-destructive"
-                        )}
-                      >
-                        {log.text}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <span className="text-xs text-muted-foreground">{t("use.noLogs")}</span>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {occ.mode === "park" ? (
-                <Button
-                  type="button"
-                  size="lg"
-                  className="min-w-32 flex-1"
-                  disabled={holdBusy !== ""}
-                  onClick={() => void stopHold(false)}
-                >
-                  <PlayCircle />
-                  {holdBusy === "keep" ? t("use.stopOccupyBusyKeep") : t("use.stopOccupyKeep")}
-                </Button>
-              ) : null}
-              <Button
-                type="button"
-                size="lg"
-                variant={occ.mode === "park" ? "outline" : "default"}
-                className="min-w-32 flex-1"
-                disabled={holdBusy !== ""}
-                onClick={() => void stopHold(true)}
-              >
-                <PauseCircle />
-                {holdBusy === "return" ? t("use.stopOccupyBusy") : t("use.stopOccupy")}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      ) : order ? (
-        <Card>
-          <CardContent className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1">
-              <h2 className="flex items-center gap-1.5 text-sm font-semibold">
-                <Timer className="size-4 text-primary" />
-                {t("use.parkTitle")}
-              </h2>
-              <p className="text-xs text-muted-foreground">{t("use.parkDesc")}</p>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-muted-foreground">{t("use.cycleLabel")}</span>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {CYCLE_OPTIONS.map((option) => {
-                  const active = cycle === option
-                  return (
-                    <Button
-                      key={option}
-                      type="button"
-                      size="xs"
-                      variant={active ? "default" : "outline"}
-                      className="h-7 rounded-full px-2.5 text-xs"
-                      onClick={() => setCycleMin(option)}
-                    >
-                      {t("use.cycleValue", { n: option })}
-                    </Button>
-                  )
-                })}
-              </div>
-            </div>
-
-            <Separator />
-
-            <div className="flex flex-col gap-1">
-              <h3 className="text-sm font-semibold">{t("use.occupyTitle")}</h3>
-              <p className="text-xs text-muted-foreground">{t("use.occupyDesc")}</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                size="lg"
-                variant="outline"
-                className="min-w-32 flex-1"
-                disabled={xlb.parkingBusy || xlb.returning}
-                onClick={() => void act.parkOrder(cycle)}
-              >
-                {xlb.parkingBusy ? t("use.parkAndHoldBusy") : t("use.parkAndHold")}
-              </Button>
-              <Button
-                type="button"
-                size="lg"
-                className="min-w-32 flex-1"
-                disabled={xlb.returning || xlb.unlocking || !order.order_no}
-                onClick={() => void startOccupyLoop()}
-              >
-                <Repeat />
-                {t("use.startOccupy")}
-              </Button>
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              {t("use.parkSuccessHint", { n: cycle })}
-            </p>
-          </CardContent>
-        </Card>
-      ) : null}
 
       <Card>
         <CardContent className="flex flex-col gap-3">

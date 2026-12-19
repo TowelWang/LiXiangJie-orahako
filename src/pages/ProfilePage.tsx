@@ -48,6 +48,10 @@ export function ProfilePage(props: XlbPageProps) {
   const userId = tokenUserId(xlb.token)
   const today = xlb.today
   const cards = xlb.cards
+  // 「可用次数」= 当前有效骑行卡剩余次数之和
+  const availableTimes = cards
+    ? cards.valid.reduce((sum, card) => sum + (Number(card.remain_times) || 0), 0)
+    : null
 
   const radiusItems = RADIUS_OPTIONS.includes(xlb.config.radius)
     ? RADIUS_OPTIONS
@@ -83,7 +87,7 @@ export function ProfilePage(props: XlbPageProps) {
   }
 
   return (
-    <div className="flex flex-col gap-4" data-page="xiaoluban-profile">
+    <div className="flex flex-col gap-4" data-page="lixiangjie-profile">
       <div className="flex items-center gap-3 py-1">
         <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary dark:bg-primary/14">
           <UserRound className="size-6" />
@@ -120,8 +124,10 @@ export function ProfilePage(props: XlbPageProps) {
           <span className="text-center text-[11px] text-muted-foreground">{t("profile.todayKm")}</span>
         </div>
         <div className="flex flex-col items-center gap-0.5 rounded-2xl bg-card px-2 py-3 ring-1 ring-foreground/[0.05] dark:ring-foreground/10">
-          <span className="font-mono text-xl font-semibold tabular-nums">{xlb.unread}</span>
-          <span className="text-center text-[11px] text-muted-foreground">{t("profile.unread")}</span>
+          <span className="font-mono text-xl font-semibold tabular-nums">
+            {availableTimes !== null ? availableTimes : "—"}
+          </span>
+          <span className="text-center text-[11px] text-muted-foreground">{t("profile.availableTimes")}</span>
         </div>
       </div>
 

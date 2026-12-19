@@ -247,7 +247,7 @@ export function HistoryPage(props: XlbPageProps) {
   const canMore = h.rows.length < h.total
 
   return (
-    <div className="flex flex-col gap-4" data-page="xiaoluban-history">
+    <div className="flex flex-col gap-4" data-page="lixiangjie-history">
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold">{t("history.title")}</h2>
         {h.loaded ? (

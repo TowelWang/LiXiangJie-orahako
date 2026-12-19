@@ -212,7 +212,7 @@ function nearbyFixture() {
 }
 
 const AREA_FIXTURE = {
-  name: "燕山大学",
+  name: "示例区域",
   id: 1,
   center: CENTER,
   points: [] as { lat: number; lng: number }[],
@@ -634,7 +634,7 @@ function buildShots(): Shot[] {
         mode_text: "临时停车保号",
         user_code: "30281746",
         cycle_minutes: 9,
-        cycle: 1,
+        cycle: 0,
         phase: "parking",
         phase_text: "临时停车中",
         started_at: nowSec - 321,

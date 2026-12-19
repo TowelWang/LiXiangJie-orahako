@@ -17,7 +17,7 @@ import type { XlbInject } from "./ui-types"
 import "leaflet/dist/leaflet.css"
 import "./ui.css"
 
-const PLUGIN_ID = "cn.xiaoluban.terminal"
+const PLUGIN_ID = "cn.lixiangjie.terminal"
 const INJECT = ["ui", "slots", "router", "storage", "http"] as const
 
 export default definePlugin({
@@ -42,7 +42,7 @@ export default definePlugin({
     ctx.ui.registerPage(
       {
         id: "index",
-        route: "xiaoluban-nearby",
+        route: "lixiangjie-nearby",
         title: "附近车辆",
         titleKey: "nearby.title",
         dictionary: xlbDictionary,
@@ -62,7 +62,7 @@ export default definePlugin({
     ctx.ui.registerPage(
       {
         id: "use",
-        route: "xiaoluban-use",
+        route: "lixiangjie-use",
         title: "用车",
         titleKey: "use.title",
         dictionary: xlbDictionary,
@@ -83,7 +83,7 @@ export default definePlugin({
     ctx.ui.registerPage(
       {
         id: "history",
-        route: "xiaoluban-history",
+        route: "lixiangjie-history",
         title: "骑行记录",
         titleKey: "history.title",
         dictionary: xlbDictionary,
@@ -99,7 +99,7 @@ export default definePlugin({
     ctx.ui.registerPage(
       {
         id: "profile",
-        route: "xiaoluban-profile",
+        route: "lixiangjie-profile",
         title: "我的",
         titleKey: "profile.title",
         dictionary: xlbDictionary,
@@ -112,10 +112,10 @@ export default definePlugin({
       ProfilePage
     )
 
-    // 应用级入口：侧栏 / 我的页中的「生活」分组
+    // 应用级入口：侧栏 / 应用列表中的「生活」分组
     const appNav: PluginAppNavigationDefinition = {
-      id: "xiaoluban",
-      title: "小鲁班出行",
+      id: "lixiangjie",
+      title: "理享界",
       titleKey: "nav.title",
       page: "index",
       icon: Bike,
@@ -126,20 +126,20 @@ export default definePlugin({
 
     // 插件内移动端底部标签（桌面端由宿主内联在顶栏）
     const scopedTabs: PluginScopedNavigationDefinition[] = [
-      { id: "xiaoluban-nearby", scope: "plugin", titleKey: "nav.nearby", page: "index", icon: MapPin, order: 10 },
-      { id: "xiaoluban-use", scope: "plugin", titleKey: "nav.use", page: "use", icon: ScanLine, order: 20 },
-      { id: "xiaoluban-history", scope: "plugin", titleKey: "nav.history", page: "history", icon: ClipboardList, order: 30 },
-      { id: "xiaoluban-profile", scope: "plugin", titleKey: "nav.profile", page: "profile", icon: UserRound, order: 40 },
+      { id: "lixiangjie-nearby", scope: "plugin", titleKey: "nav.nearby", page: "index", icon: MapPin, order: 10 },
+      { id: "lixiangjie-use", scope: "plugin", titleKey: "nav.use", page: "use", icon: ScanLine, order: 20 },
+      { id: "lixiangjie-history", scope: "plugin", titleKey: "nav.history", page: "history", icon: ClipboardList, order: 30 },
+      { id: "lixiangjie-profile", scope: "plugin", titleKey: "nav.profile", page: "profile", icon: UserRound, order: 40 },
     ]
     for (const tab of scopedTabs) {
       ctx.ui.registerNavigation(tab)
     }
 
-    // 全局骑行条：有进行中订单或保号循环时出现在底栏
+    // 全局骑行条：有进行中订单或临时停车循环时出现在底栏
     ctx.slots.inject("shell.dock", () =>
       ctx.slots.register(
         {
-          id: "xiaoluban-riding-dock",
+          id: "lixiangjie-riding-dock",
           slot: "shell.dock",
           order: 10,
           dictionary: xlbDictionary,

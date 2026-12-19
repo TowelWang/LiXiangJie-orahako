@@ -52,7 +52,7 @@ function asArray(v: unknown): unknown[] {
 
 /**
  * 把服务端 {"ret":1,...} 归一成统一结构，并识别登录失效。
- * 与 xiaoluban_core.XiaolubanClient._normalize 一致。
+ * 归一为 { ok, code, msg, data } 结构。
  */
 export function normalizePayload(payload: unknown): XlbResult<unknown> {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {

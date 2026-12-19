@@ -1,4 +1,4 @@
-/* 领域类型：与 xiaoluban_core.py / xiaoluban_web.py 的输出结构保持一致 */
+/* 领域类型：与上游接口返回及本地编排结果的结构保持一致 */
 
 export type JsonObject = Record<string, any>
 
@@ -20,7 +20,7 @@ export interface XlbResult<T = unknown> {
 }
 
 export interface XlbConfig {
-  /** 默认搜索点（WGS-84）。未定位时使用燕山大学坐标，与原终端一致 */
+  /** 默认搜索点（WGS-84）。未定位时使用默认站点坐标，与原终端一致 */
   lat: number
   lng: number
   /** 附近搜索半径（米） */
