@@ -1,0 +1,40 @@
+{
+  "name": "orahako-plugin-xiaoluban",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Orahako API v1 feature plugin: 小鲁班出行（燕山大学共享滑板车）",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "pack": "orahako pack .",
+    "inspect": "orahako inspect cn.xiaoluban.terminal-1.0.0.zip",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "shots": "node --import tsx scripts/market-shots.ts",
+    "market:build": "node scripts/build-market.mjs",
+    "verify:market": "orahako verify-market market/plugins.json cn.xiaoluban.terminal-1.0.0.zip",
+    "release": "npm run typecheck && npm test && npm run pack && npm run market:build && npm run verify:market"
+  },
+  "dependencies": {
+    "@orahako/sdk": "0.7.0",
+    "@orahako/ui-primitives": "0.7.0",
+    "jsqr": "^1.4.0",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^1.94.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "sonner": "^2.0.0"
+  },
+  "devDependencies": {
+    "@orahako/cli": "0.7.0",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/jsdom": "^21.1.7",
+    "@types/leaflet": "^1.9.20",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "jsdom": "^26.1.0",
+    "postcss": "8.5.34",
+    "tsx": "^4.20.0",
+    "typescript": "^6.0.3"
+  }
+}

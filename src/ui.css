@@ -1,0 +1,59 @@
+/* 小鲁班插件自有样式：只覆盖 Leaflet 控件与提示，使其融入宿主主题 */
+.xlb-map.leaflet-container {
+  background: var(--muted);
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.xlb-map .leaflet-control-attribution {
+  background: color-mix(in oklch, var(--card) 82%, transparent);
+  color: var(--muted-foreground);
+  border-top-left-radius: 8px;
+  padding: 1px 6px;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.xlb-map .leaflet-control-attribution a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.xlb-map .xlb-map-tip {
+  background: var(--card);
+  color: var(--card-foreground);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px oklch(0 0 0 / 0.12);
+  padding: 2px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.xlb-map .xlb-map-tip::before {
+  display: none;
+}
+
+.xlb-map .leaflet-bar {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px oklch(0 0 0 / 0.08);
+}
+
+.xlb-map .leaflet-bar a {
+  background: var(--card);
+  color: var(--foreground);
+  border-bottom-color: var(--border);
+}
+
+.xlb-map .leaflet-bar a:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.xlb-map .leaflet-bar a.leaflet-disabled {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
