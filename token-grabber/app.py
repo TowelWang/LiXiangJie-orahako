@@ -4,7 +4,7 @@
 启动后在浏览器打开 http://127.0.0.1:8898 ，输入访问密码解锁，点「开启抓取」即可：
 自动生成并信任本地证书 → 系统代理临时指向本机抓包端口 → 打开车辆 App / 小程序 → 抓到 Token 自动显示、可一键复制 → 自动还原系统代理。
 
-访问密码：首次使用初始密码为 12345687，解锁后可打开 30 天免输；页面底部可修改密码、锁定页面。
+访问密码：请联系 Towelwang@163.com 获取；解锁后本浏览器 30 天免输，页面底部可修改密码、锁定页面。
 整个工具只监听 127.0.0.1，不对外网开放，不向任何服务器上传数据。
 """
 import atexit
@@ -31,7 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RESOURCE_DIR = getattr(sys, "_MEIPASS", HERE)
 DEFAULT_APP_PORT = int(os.environ.get("GRABBER_APP_PORT", "8898"))
 APP_NAME = "理享界 Token 自动抓取"
-INITIAL_PASSWORD = "12345687"
+INITIAL_PASSWORD = "12345687"  # 初始密码（不在页面 / 文档中展示，获取方式见页面提示）
 PASSWORD_MIN_LEN = 6
 PASSWORD_MAX_LEN = 64
 MAX_FAIL_BEFORE_COOLDOWN = 5
@@ -547,7 +547,7 @@ def main():
     print("  页面地址：%s" % url)
     print("  抓包端口：127.0.0.1:%d（仅本机）" % sniffer.PORT)
     print("  数据目录：%s" % sniffer.BASE_DIR)
-    print("  首次使用初始访问密码：%s（解锁后可在页面底部修改）" % INITIAL_PASSWORD)
+    print("  访问密码：请联系 Towelwang@163.com 获取（解锁后可在页面底部修改）")
     print("  点页面「退出程序」或关闭本程序会停止抓取并还原系统代理")
     print("=" * 56)
     if os.environ.get("GRABBER_NO_BROWSER") != "1":
