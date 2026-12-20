@@ -160,36 +160,3 @@
   opacity: 0.6;
   cursor: default;
 }
-
-/* 左上角徽标下方：白天 / 深夜配色切换 */
-.xlb-map-theme-btn {
-  position: absolute;
-  left: 10px;
-  top: 42px;
-  z-index: 20;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 27px;
-  padding: 0 9px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: color-mix(in oklch, var(--card) 90%, transparent);
-  color: var(--foreground);
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1;
-  box-shadow: 0 2px 8px oklch(0 0 0 / 0.12);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  cursor: pointer;
-  transition: transform 0.12s ease, background 0.15s ease;
-}
-
-.xlb-map-theme-btn:hover {
-  background: var(--card);
-}
-
-.xlb-map-theme-btn:active {
-  transform: scale(0.96);
-}

@@ -5,10 +5,8 @@ import {
   Loader2,
   LocateFixed,
   MapPin,
-  Moon,
   ScanLine,
   Search,
-  Sun,
 } from "lucide-react"
 import { toast } from "sonner"
 import {
@@ -35,6 +33,7 @@ export function NearbyPage(props: XlbPageProps) {
   const { t, locale, act, goUse } = props
   const xlb = props.useXlb()
   const nowMs = props.useClock()
+  const night = props.useAppearance().isDark
 
   const [codeInput, setCodeInput] = useState("")
   const [scanOpen, setScanOpen] = useState(false)
@@ -170,7 +169,7 @@ export function NearbyPage(props: XlbPageProps) {
           <LeafletMap
             center={mapCenter}
             zoom={16}
-            night={xlb.mapNight}
+            night={night}
             markers={markers}
             polygon={polygon}
             onMarkerClick={(id) => act.openDetail(id)}
@@ -198,16 +197,6 @@ export function NearbyPage(props: XlbPageProps) {
               {centerText}
             </Badge>
           </div>
-          <button
-            type="button"
-            className="xlb-map-theme-btn"
-            onClick={() => act.toggleMapNight()}
-            title={t("nearby.toggleTheme")}
-            aria-label={t("nearby.toggleTheme")}
-          >
-            {xlb.mapNight ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
-            <span>{xlb.mapNight ? t("nearby.dayMode") : t("nearby.nightMode")}</span>
-          </button>
           <button
             type="button"
             className="xlb-map-fab"

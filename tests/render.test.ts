@@ -118,7 +118,7 @@ function makeController(): InstanceType<typeof XlbController> {
   return new XlbController({ http, storage })
 }
 
-function makeProps(controller: InstanceType<typeof XlbController>): XlbPageProps {
+function makeProps(controller: InstanceType<typeof XlbController>, dark = false): XlbPageProps {
   const useXlb = <R = XlbState>(selector?: (value: XlbState) => R): R => {
     const snap = controller.state.getSnapshot()
     return selector ? selector(snap) : castValue<R>(snap)
@@ -127,6 +127,13 @@ function makeProps(controller: InstanceType<typeof XlbController>): XlbPageProps
     const now = Date.now()
     return selector ? selector(now) : castValue<R>(now)
   }
+  const appearance = {
+    colorMode: dark ? "dark" : "light",
+    resolvedColorMode: dark ? "dark" : "light",
+    isDark: dark,
+  } as const
+  const useAppearance = <R = typeof appearance>(selector?: (value: typeof appearance) => R): R =>
+    selector ? selector(appearance) : castValue<R>(appearance)
   return {
     t,
     locale: "zh",
@@ -134,6 +141,7 @@ function makeProps(controller: InstanceType<typeof XlbController>): XlbPageProps
     goUse: () => {},
     useXlb,
     useClock,
+    useAppearance,
     renderSlotChain: () => null,
   }
 }
@@ -298,7 +306,7 @@ test("附近页：地图、车辆列表与扫码入口，已去掉半径/统计/
   // 原版图钉、右下角定位按钮、昼夜切换按钮；去掉默认位置按钮
   assert.ok(html.includes("xlb-map-center") && html.includes("xlb-center-pin"), "original center pin missing")
   assert.ok(html.includes("xlb-map-fab"))
-  assert.ok(html.includes("xlb-map-theme-btn") && html.includes("夜间"))
+  assert.ok(!html.includes("xlb-map-theme-btn"), "manual day/night toggle should be removed")
   assert.ok(html.includes("定位到我的位置"))
   assert.ok(!html.includes("回到默认位置"))
   for (const removed of ["搜索半径", "可骑 2 辆", "已隐藏", "运营区", "车辆列表", "蓝点为可骑", "10.0 km"]) {
@@ -306,25 +314,20 @@ test("附近页：地图、车辆列表与扫码入口，已去掉半径/统计/
   }
 })
 
-test("地图昼夜切换：状态切换并持久化到 storage.local，默认中心在离线底图覆盖范围内", async () => {
+test("地图昼夜配色跟随宿主页面深浅色（无手动切换按钮）", () => {
   const controller = makeController()
-  assert.equal(controller.state.getSnapshot().mapNight, false)
-  controller.toggleMapNight()
-  assert.equal(controller.state.getSnapshot().mapNight, true)
-  assert.equal(await storage.local.getItem("mapNight"), "1")
-  controller.toggleMapNight()
-  assert.equal(controller.state.getSnapshot().mapNight, false)
-  assert.equal(await storage.local.getItem("mapNight"), "0")
-
-  // 夜间状态渲染出「日间」按钮（点击可切回白天）
-  controller.toggleMapNight()
   fillLoggedIn(controller)
-  const html = render(NearbyPage, makeProps(controller))
-  assert.ok(html.includes("日间"))
+  const day = render(NearbyPage, makeProps(controller, false))
+  assert.ok(day.includes("xlb-map") && !day.includes("xlb-map-night"))
+  const night = render(NearbyPage, makeProps(controller, true))
+  assert.ok(night.includes("xlb-map-night"), "dark page should darken the base map")
+})
 
-  // 旧版默认坐标（市区中心）自动迁移到运营区中心
+test("默认中心位于运营区（离线底图覆盖范围内）", () => {
+  const controller = makeController()
   const center = controller.state.getSnapshot().config
   assert.ok(Math.abs(center.lat - 39.9048) < 1e-6 && Math.abs(center.lng - 119.5324) < 1e-6)
+  assert.ok(!("mapNight" in controller.state.getSnapshot()))
 })
 
 test("用车页：骑行中只有临时停车/还车，没有周期选择与启动占用循环", () => {

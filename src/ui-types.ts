@@ -1,4 +1,4 @@
-import type { DerivedComponentProps, ObservableSource } from "@orahako/sdk"
+import type { AppearanceSnapshot, DerivedComponentProps, ObservableSource } from "@orahako/sdk"
 import type { XlbController, XlbState } from "./controller"
 import type { XlbDictionary } from "./dictionary"
 
@@ -7,6 +7,8 @@ export interface XlbInject {
   readonly hooks: {
     readonly xlb: ObservableSource<XlbState>
     readonly clock: ObservableSource<number>
+    /** 宿主页面深浅色（跟随系统 / 用户主题设置，地图昼夜配色据此切换） */
+    readonly appearance: ObservableSource<AppearanceSnapshot>
   }
   readonly act: XlbController
   /** 跳到本插件的用车页；带 code 时同时选中该车（打开详情） */

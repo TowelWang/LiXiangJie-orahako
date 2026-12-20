@@ -31,7 +31,8 @@ function RideDetailSheet({
   xlb,
   act,
   goUse,
-}: XlbTranslate & { xlb: XlbState; act: XlbController; goUse: (code?: string) => void }) {
+  night,
+}: XlbTranslate & { xlb: XlbState; act: XlbController; goUse: (code?: string) => void; night: boolean }) {
   const rec = xlb.detailRecord
   const track = xlb.track
   const open = Boolean(rec.orderNo)
@@ -137,7 +138,7 @@ function RideDetailSheet({
                     <LeafletMap
                       center={trackCenter}
                       zoom={15}
-                      night={xlb.mapNight}
+                      night={night}
                       track={{ points: track.data.points, gcj: track.data.gcj }}
                     />
                   </div>
@@ -228,6 +229,7 @@ function RideDetailSheet({
 export function HistoryPage(props: XlbPageProps) {
   const { t, locale, act, goUse } = props
   const xlb = props.useXlb()
+  const night = props.useAppearance().isDark
   const h = xlb.history
 
   const loggedIn = xlb.loggedIn
@@ -326,7 +328,7 @@ export function HistoryPage(props: XlbPageProps) {
         <p className="text-center text-xs text-muted-foreground">{t("history.noMore")}</p>
       ) : null}
 
-      <RideDetailSheet t={t} locale={locale} xlb={xlb} act={act} goUse={goUse} />
+      <RideDetailSheet t={t} locale={locale} xlb={xlb} act={act} goUse={goUse} night={night} />
     </div>
   )
 }

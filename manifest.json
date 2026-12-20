@@ -14,7 +14,8 @@
     "slots",
     "router",
     "storage",
-    "http"
+    "http",
+    "appearance"
   ],
   "providerIndependent": true,
   "categories": [

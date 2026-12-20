@@ -18,7 +18,7 @@ import "leaflet/dist/leaflet.css"
 import "./ui.css"
 
 const PLUGIN_ID = "cn.lixiangjie.terminal"
-const INJECT = ["ui", "slots", "router", "storage", "http"] as const
+const INJECT = ["ui", "slots", "router", "storage", "http", "appearance"] as const
 
 export default definePlugin({
   manifest: validatePluginManifest(manifest),
@@ -30,6 +30,7 @@ export default definePlugin({
       hooks: {
         xlb: controller.state,
         clock: controller.clock,
+        appearance: ctx.appearance.state,
       },
       act: controller,
       goUse: (code) => {

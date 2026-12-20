@@ -79,8 +79,6 @@ export interface XlbState {
   nearbyLoading: boolean
   nearbyError: string
   area: GeoArea | null
-  /** 地图夜间配色（本地偏好，持久化到 storage.local） */
-  mapNight: boolean
   detailCode: string
   detail: MachineDetail | null
   detailLoading: boolean
@@ -229,7 +227,6 @@ export class XlbController {
       nearbyLoading: false,
       nearbyError: "",
       area: null,
-      mapNight: false,
       detailCode: "",
       detail: null,
       detailLoading: false,
@@ -253,11 +250,10 @@ export class XlbController {
   // ---------------------------------------------------------------- 生命周期
 
   async init(): Promise<void> {
-    const [token, configRaw, occupyRaw, mapNightRaw] = await Promise.all([
+    const [token, configRaw, occupyRaw] = await Promise.all([
       this.safeGet(this.storage.secure, "token"),
       this.safeGet(this.storage.local, "config"),
       this.safeGet(this.storage.local, "occupy"),
-      this.safeGet(this.storage.local, "mapNight"),
     ])
     if (this.disposed) return
 
@@ -282,7 +278,6 @@ export class XlbController {
       config,
       center,
       occupy,
-      mapNight: mapNightRaw === "1",
     })
     if (token) this.api.token = token
 
@@ -562,13 +557,6 @@ export class XlbController {
       void this.loadNearby()
       void this.loadArea()
     }
-  }
-
-  /** 切换地图白天 / 深夜配色（记忆到本机） */
-  toggleMapNight(): void {
-    const next = !this.snapshot().mapNight
-    this.update({ mapNight: next })
-    void this.safeSet(this.storage.local, "mapNight", next ? "1" : "0")
   }
 
   setRadius(radius: number): void {
