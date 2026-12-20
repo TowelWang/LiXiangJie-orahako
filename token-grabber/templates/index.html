@@ -175,7 +175,7 @@
     </div>
     <div>
       <h1>{{ app_name }}</h1>
-      <p>本地抓包自动识别 Token · 只解密 uqbike 域名 · 数据只保存在这台电脑上</p>
+      <p>本地抓包自动识别 Token · 只解密目标域名 · 数据只保存在这台电脑上</p>
     </div>
   </header>
 
@@ -252,7 +252,7 @@
     <button type="button" class="btn-danger btn-sm" id="btn-shutdown">退出程序</button>
   </footer>
   <p class="fine">
-    本工具只在本机 127.0.0.1 运行：仅解密发往 <code class="inline" id="domain-text">uqbike.cn / uqbike.com</code> 的流量用于提取 Token，
+    本工具只在本机 127.0.0.1 运行：仅解密发往 <code class="inline" id="domain-text">u***e.cn / u***e.com</code> 的流量用于提取 Token，
     其他网站原样转发、不记录、不保存；不会向任何外部服务器上传数据。直接关闭本页面不影响抓取，
     点「退出程序」或关闭程序窗口会自动停止抓取并还原系统代理。
     抓到的 Token 保存在 <code class="inline" id="token-file-text">data/token.txt</code>。
@@ -299,6 +299,12 @@
   var toastTimer = null;
 
   function $(id) { return document.getElementById(id); }
+
+  function maskHost(host) {
+    var s = String(host || "");
+    var m = /^([a-z0-9])([a-z0-9-]+)([a-z0-9])(\.[a-z0-9.-]+)$/i.exec(s);
+    return m ? m[1] + "***" + m[3] + m[4] : s;
+  }
 
   function fmtTime(sec) {
     if (!sec) return "";
@@ -491,7 +497,7 @@
     }
 
     if (data.token_file) $("token-file-text").textContent = data.token_file;
-    if (data.target_domains) $("domain-text").textContent = data.target_domains.join(" / ");
+    if (data.target_domains) $("domain-text").textContent = data.target_domains.map(maskHost).join(" / ");
   }
 
   function refresh(showErrors) {

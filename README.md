@@ -18,12 +18,12 @@
 
 不用装 Fiddler / Charles，也不用装 Python：
 
-1. 从 [Releases](../../releases) 下载 `理享界Token抓取工具.exe` 并双击运行（浏览器会自动打开 `http://127.0.0.1:8898/`）。
+1. 从 [Releases](../../releases) 下载 `lixiangjie-token-grabber.exe` 并双击运行（浏览器会自动打开 `http://127.0.0.1:8898/`）。
 2. 访问密码请联系 **Towelwang@163.com** 获取；输入解锁后这个浏览器 30 天内免输，可在页面底部「修改访问密码」改成自己的密码。
 3. 点 **开启抓取**（首次会自动安装本地证书并临时切换系统代理）→ 在车辆小程序 / App 里打开「附近」或「我的」刷新一下 → 页面自动显示抓到的 Token，点 **复制 Token**（默认 3 秒后自动停止抓取并还原系统代理）。
 4. 把 Token 粘贴到「理享界」的登录框即可（`token:` / `Token:` 等大小写写法都能识别）。
 
-工具只在本机 `127.0.0.1` 运行，只解密 `*.uqbike.cn` / `*.uqbike.com` 的流量用于提取 Token，其他网站原样转发、不记录、不上传。更多说明见 [token-grabber/README.md](token-grabber/README.md)。
+工具只在本机 `127.0.0.1` 运行，只解密 `*.u***e.cn` / `*.u***e.com` 的流量用于提取 Token，其他网站原样转发、不记录、不上传。更多说明见 [token-grabber/README.md](token-grabber/README.md)。
 
 也可以自行抓包：形如 `TOKEN:{accountId}:{userId}:{uuid}` 的字符串即可，前缀不区分大小写。
 
@@ -38,7 +38,7 @@
 
 ## 网络与权限
 
-- `hosts`：`client3.uqbike.cn`（车辆服务接口）、`webrd01`–`webrd04.is.autonavi.com`（运营区外才按需加载的高德地图瓦片；运营区内使用随包内置的离线底图）。
+- `hosts`：`client3.u***e.cn`（车辆服务接口）、`w***1`–`w***4.is.a***i.com`（运营区外才按需加载的地图瓦片；运营区内使用随包内置的离线底图）。
 - `inject`：`ui`、`slots`、`router`、`storage`、`http`。
 - 登录 Token 仅保存在宿主提供的加密存储中；搜索位置、搜索半径、临时停车状态与地图昼夜偏好保存在本地存储。
-- Web 端接口请求经宿主边缘代理 `/api/proxy` 转发，需要宿主允许访问 `client3.uqbike.cn`；原生端直接走原生网络栈；地图瓦片不经过接口代理。
+- Web 端接口请求经宿主边缘代理 `/api/proxy` 转发，需要宿主允许访问 `client3.u***e.cn`；原生端直接走原生网络栈；地图瓦片不经过接口代理。
