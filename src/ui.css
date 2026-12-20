@@ -57,3 +57,139 @@
   background: var(--muted);
   color: var(--muted-foreground);
 }
+
+/* 离线底图 / 在线瓦片共用昼夜滤镜（点位、运营区、图钉在别的图层，不受影响） */
+.xlb-map .leaflet-tile-pane,
+.xlb-map .leaflet-xlbOffline-pane {
+  transition: filter 0.2s ease;
+}
+
+.xlb-map-night.leaflet-container {
+  background: #14171c;
+}
+
+.xlb-map-night .leaflet-tile-pane,
+.xlb-map-night .leaflet-xlbOffline-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9) saturate(0.72);
+}
+
+.xlb-map .leaflet-xlbOffline-pane .xlb-offline-image {
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* 底图版权信息放左下角，给右下角定位按钮让位 */
+.xlb-map .leaflet-control-attribution {
+  border-radius: 6px;
+  padding: 0 5px;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+/* 地图正中央的定位图钉（沿用原版样式）：图钉尖 + 中心圆点 */
+.xlb-map-center {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.xlb-center-pin {
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.35));
+  animation: xlb-pin-drop 0.45s ease-out;
+}
+
+.xlb-center-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: rgba(18, 182, 104, 0.95);
+  box-shadow:
+    0 0 0 4px rgba(18, 182, 104, 0.18),
+    0 0 0 10px rgba(18, 182, 104, 0.1);
+}
+
+@keyframes xlb-pin-drop {
+  from {
+    transform: translateX(-50%) translateY(-14px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(-50%) translateY(0);
+    opacity: 1;
+  }
+}
+
+/* 右下角「定位到我的位置」圆按钮（原版 map-fab） */
+.xlb-map-fab {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 20;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--foreground);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 3px 12px oklch(0 0 0 / 0.22);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.xlb-map-fab:hover {
+  background: var(--card);
+  color: var(--primary);
+}
+
+.xlb-map-fab:active {
+  transform: scale(0.94);
+}
+
+.xlb-map-fab:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* 左上角徽标下方：白天 / 深夜配色切换 */
+.xlb-map-theme-btn {
+  position: absolute;
+  left: 10px;
+  top: 42px;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 27px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: color-mix(in oklch, var(--card) 90%, transparent);
+  color: var(--foreground);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: 0 2px 8px oklch(0 0 0 / 0.12);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.xlb-map-theme-btn:hover {
+  background: var(--card);
+}
+
+.xlb-map-theme-btn:active {
+  transform: scale(0.96);
+}

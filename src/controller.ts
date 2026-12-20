@@ -27,6 +27,8 @@ import {
   extractToken,
   haversine,
   isValidToken,
+  LEGACY_DEFAULT_LAT,
+  LEGACY_DEFAULT_LNG,
   maskToken,
   normalizeToken,
   nowSec,
@@ -77,6 +79,8 @@ export interface XlbState {
   nearbyLoading: boolean
   nearbyError: string
   area: GeoArea | null
+  /** 地图夜间配色（本地偏好，持久化到 storage.local） */
+  mapNight: boolean
   detailCode: string
   detail: MachineDetail | null
   detailLoading: boolean
@@ -225,6 +229,7 @@ export class XlbController {
       nearbyLoading: false,
       nearbyError: "",
       area: null,
+      mapNight: false,
       detailCode: "",
       detail: null,
       detailLoading: false,
@@ -248,10 +253,11 @@ export class XlbController {
   // ---------------------------------------------------------------- 生命周期
 
   async init(): Promise<void> {
-    const [token, configRaw, occupyRaw] = await Promise.all([
+    const [token, configRaw, occupyRaw, mapNightRaw] = await Promise.all([
       this.safeGet(this.storage.secure, "token"),
       this.safeGet(this.storage.local, "config"),
       this.safeGet(this.storage.local, "occupy"),
+      this.safeGet(this.storage.local, "mapNight"),
     ])
     if (this.disposed) return
 
@@ -276,6 +282,7 @@ export class XlbController {
       config,
       center,
       occupy,
+      mapNight: mapNightRaw === "1",
     })
     if (token) this.api.token = token
 
@@ -352,6 +359,11 @@ export class XlbController {
       if (parsed && typeof parsed === "object") {
         if (typeof parsed.lat === "number" && Number.isFinite(parsed.lat)) cfg.lat = parsed.lat
         if (typeof parsed.lng === "number" && Number.isFinite(parsed.lng)) cfg.lng = parsed.lng
+        // 旧版默认坐标（市区中心）自动迁到运营区中心，用户自己选过的位置不动
+        if (Math.abs(cfg.lat - LEGACY_DEFAULT_LAT) < 1e-6 && Math.abs(cfg.lng - LEGACY_DEFAULT_LNG) < 1e-6) {
+          cfg.lat = DEFAULT_CONFIG.lat
+          cfg.lng = DEFAULT_CONFIG.lng
+        }
         if (typeof parsed.radius === "number" && Number.isFinite(parsed.radius)) {
           cfg.radius = Math.max(200, Math.min(Math.trunc(parsed.radius), 20000))
         }
@@ -550,6 +562,13 @@ export class XlbController {
       void this.loadNearby()
       void this.loadArea()
     }
+  }
+
+  /** 切换地图白天 / 深夜配色（记忆到本机） */
+  toggleMapNight(): void {
+    const next = !this.snapshot().mapNight
+    this.update({ mapNight: next })
+    void this.safeSet(this.storage.local, "mapNight", next ? "1" : "0")
   }
 
   setRadius(radius: number): void {

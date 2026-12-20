@@ -3,6 +3,7 @@ import L from "leaflet"
 import { cn } from "@orahako/ui-primitives"
 import type { Point } from "../types"
 import { gcj2wgs, haversine, wgs2gcj } from "../utils"
+import { OFFLINE_MAP_DATA_URL } from "../assets/map-offline"
 
 export type MapTone = "ok" | "blocked" | "selected"
 
@@ -33,6 +34,8 @@ export interface LeafletMapProps {
   track?: MapTrack | null
   /** WGS-84 点集：给出时自动缩放到刚好包含这些点 */
   fit?: Point[] | null
+  /** 深夜配色（只作用于底图，不影响车辆点位与运营区线条） */
+  night?: boolean
   onMarkerClick?: (id: string) => void
   /** 用户拖动 / 缩放地图停下来后回调（WGS-84） */
   onCenterChange?: (point: Point) => void
@@ -45,8 +48,20 @@ const TONE_COLOR: Record<MapTone, string> = {
   selected: "#f97316",
 }
 
+const MAX_ZOOM = 18
+
 const TILE_URL =
   "https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}"
+
+/**
+ * 运营区离线底图：脚本 scripts/build-offline-map.py 把校区周边高德瓦片（style=8）
+ * 拼成一张 WebP 打进包里，覆盖范围内的视口不再请求在线瓦片；拖出范围才回退在线瓦片。
+ * 边界是 GCJ-02（与瓦片一致），顺序 [[南, 西], [北, 东]]。
+ */
+const OFFLINE_BOUNDS: [[number, number], [number, number]] = [
+  [39.8937471191638, 119.51999896351657],
+  [39.91815569334178, 119.5563619735836],
+]
 
 function toGcjPair(lat: number, lng: number): [number, number] {
   const g = wgs2gcj(lat, lng)
@@ -61,6 +76,7 @@ export function LeafletMap({
   polygon,
   track,
   fit,
+  night = false,
   onMarkerClick,
   onCenterChange,
   className,
@@ -85,18 +101,54 @@ export function LeafletMap({
     const map = L.map(el, {
       center: gc,
       zoom: initialZoomRef.current,
-      zoomControl: true,
-      attributionControl: true,
+      minZoom: 3,
+      maxZoom: MAX_ZOOM,
+      zoomControl: false,
+      attributionControl: false,
       zoomAnimation: false,
       fadeAnimation: false,
     })
-    map.attributionControl.setPrefix(false)
-    L.tileLayer(TILE_URL, {
-      subdomains: "1234",
-      maxZoom: 19,
-      minZoom: 3,
-      attribution: "© 高德地图",
+    L.control.zoom({ position: "topright" }).addTo(map)
+    const attribution = L.control.attribution({ position: "bottomleft", prefix: false })
+    attribution.addAttribution("© 高德地图")
+    attribution.addTo(map)
+
+    // 离线底图单独一层（tilePane 之上、markerPane 之下），方便统一套昼夜滤镜
+    const offlinePane = map.createPane("xlbOffline")
+    offlinePane.style.zIndex = "250"
+    offlinePane.style.pointerEvents = "none"
+    const offlineBounds = L.latLngBounds(OFFLINE_BOUNDS[0], OFFLINE_BOUNDS[1])
+    L.imageOverlay(OFFLINE_MAP_DATA_URL, offlineBounds, {
+      pane: "xlbOffline",
+      interactive: false,
+      alt: "地图",
+      className: "xlb-offline-image",
     }).addTo(map)
+
+    // 视口完全落在离线底图内就不加载在线瓦片；拖出覆盖范围才按需挂上在线瓦片
+    let tiles: L.TileLayer | null = null
+    const syncTiles = () => {
+      const covered = offlineBounds.contains(map.getBounds())
+      if (covered) {
+        if (tiles) {
+          map.removeLayer(tiles)
+          tiles = null
+        }
+        return
+      }
+      if (!tiles) {
+        tiles = L.tileLayer(TILE_URL, {
+          subdomains: "1234",
+          minZoom: 3,
+          maxZoom: MAX_ZOOM,
+          maxNativeZoom: MAX_ZOOM,
+          className: "xlb-map-tiles",
+        }).addTo(map)
+      }
+    }
+    syncTiles()
+    map.on("moveend zoomend", syncTiles)
+
     markerLayerRef.current = L.layerGroup().addTo(map)
     shapeLayerRef.current = L.layerGroup().addTo(map)
     map.on("moveend", () => {
@@ -111,10 +163,14 @@ export function LeafletMap({
     if (typeof ResizeObserver !== "undefined") {
       observer = new ResizeObserver(() => {
         map.invalidateSize()
+        syncTiles()
       })
       observer.observe(el)
     }
-    const raf = requestAnimationFrame(() => map.invalidateSize())
+    const raf = requestAnimationFrame(() => {
+      map.invalidateSize()
+      syncTiles()
+    })
 
     return () => {
       cancelAnimationFrame(raf)
@@ -135,7 +191,7 @@ export function LeafletMap({
     const curWgs = gcj2wgs(cur.lat, cur.lng)
     if (haversine(curWgs[0], curWgs[1], center.lat, center.lng) < 1.5) return
     suppressRef.current = true
-    map.setView(toGcjPair(center.lat, center.lng), map.getZoom(), { animate: false })
+    map.setView(toGcjPair(center.lat, center.lng), Math.min(map.getZoom(), MAX_ZOOM), { animate: false })
     suppressRef.current = false
   }, [center.lat, center.lng])
 
@@ -176,10 +232,11 @@ export function LeafletMap({
     if (polygon && polygon.length >= 3) {
       const ring = polygon.map((p) => toGcjPair(p.lat, p.lng))
       L.polygon(ring, {
-        color: "#2563eb",
+        color: "#12b668",
         weight: 1.5,
-        opacity: 0.55,
-        fillColor: "#2563eb",
+        opacity: 0.75,
+        dashArray: "7,5",
+        fillColor: "#12b668",
         fillOpacity: 0.06,
         interactive: false,
       }).addTo(layer)
@@ -234,7 +291,11 @@ export function LeafletMap({
   return (
     <div
       ref={hostRef}
-      className={cn("xlb-map relative z-0 h-full w-full overflow-hidden rounded-2xl bg-muted", className)}
+      className={cn(
+        "xlb-map relative z-0 h-full w-full overflow-hidden rounded-2xl bg-muted",
+        night && "xlb-map-night",
+        className
+      )}
     />
   )
 }

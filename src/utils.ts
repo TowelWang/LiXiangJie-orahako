@@ -1,9 +1,13 @@
 import type { JsonObject, Point, XlbConfig } from "./types"
 
+/** 旧版默认坐标（市区中心，已迁移到运营区中心） */
+export const LEGACY_DEFAULT_LAT = 39.93450164794922
+export const LEGACY_DEFAULT_LNG = 119.61062622070312
+
 export const DEFAULT_CONFIG: XlbConfig = {
-  // 默认站点坐标（WGS-84，接口要的就是 GPS 原始坐标，不需要 GCJ-02 纠偏）
-  lat: 39.93450164794922,
-  lng: 119.61062622070312,
+  // 默认位置（WGS-84，运营区中心，离线底图覆盖范围内）
+  lat: 39.9048,
+  lng: 119.5324,
   radius: 3000,
   limit: 40,
 }

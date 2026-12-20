@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ app_name }}</title>
+<style>
+  :root {
+    --bg: #f2f4f7;
+    --card: #ffffff;
+    --ink: #101828;
+    --muted: #667085;
+    --line: #e6e9ef;
+    --brand-a: #2f6bff;
+    --brand-b: #0e9f8e;
+    --ok: #067647;
+    --ok-bg: #ecfdf3;
+    --warn: #b54708;
+    --warn-bg: #fffaeb;
+    --danger: #b42318;
+    --danger-bg: #fef3f2;
+    --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(1200px 500px at 15% -10%, rgba(47, 107, 255, .12), transparent 60%),
+      radial-gradient(900px 420px at 100% 0%, rgba(14, 159, 142, .12), transparent 55%),
+      var(--bg);
+    color: var(--ink);
+    font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.55;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 28px 16px 48px; }
+  header { display: flex; align-items: center; gap: 14px; margin: 6px 0 20px; }
+  .logo {
+    width: 52px; height: 52px; border-radius: 15px; flex: none;
+    background: linear-gradient(135deg, var(--brand-a), var(--brand-b));
+    display: grid; place-items: center; color: #fff;
+    box-shadow: 0 8px 22px rgba(47, 107, 255, .28);
+  }
+  .logo svg { width: 28px; height: 28px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: .2px; }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  .card {
+    background: var(--card); border-radius: 18px; padding: 18px;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 8px 28px rgba(16, 24, 40, .05);
+    margin-bottom: 14px;
+  }
+  .status-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .status-main { display: flex; align-items: center; gap: 10px; flex: 1 1 220px; min-width: 0; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: #98a2b3; flex: none; }
+  .dot.on { background: #2f6bff; box-shadow: 0 0 0 0 rgba(47, 107, 255, .5); animation: pulse 1.4s infinite; }
+  .dot.ok { background: #12b76a; }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(47, 107, 255, .45); }
+    80% { box-shadow: 0 0 0 9px rgba(47, 107, 255, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(47, 107, 255, 0); }
+  }
+  .state-text { font-size: 16px; font-weight: 600; }
+  .state-sub { font-size: 12px; color: var(--muted); }
+  button {
+    font: inherit; cursor: pointer; border-radius: 12px; border: 1px solid transparent;
+    padding: 10px 16px; font-size: 14px; font-weight: 600; transition: .15s ease;
+    display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+  }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .55; cursor: default; transform: none; }
+  .btn-primary {
+    color: #fff; background: linear-gradient(135deg, var(--brand-a), #1c7ae0 55%, var(--brand-b));
+    box-shadow: 0 6px 16px rgba(47, 107, 255, .25);
+  }
+  .btn-danger { color: var(--danger); background: var(--danger-bg); border-color: #fecdca; }
+  .btn-ghost { color: var(--ink); background: #fff; border-color: var(--line); }
+  .btn-ghost:hover { background: #f8fafc; }
+  .btn-sm { padding: 6px 11px; font-size: 12.5px; border-radius: 10px; }
+  .btn-big { padding: 12px 22px; font-size: 15px; border-radius: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+  .cell { background: #f8fafc; border: 1px solid var(--line); border-radius: 13px; padding: 11px 12px; min-width: 0; }
+  .cell .k { font-size: 11.5px; color: var(--muted); }
+  .cell .v { font-size: 13.5px; font-weight: 600; margin-top: 2px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; word-break: break-all; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+  .pill.ok { color: var(--ok); background: var(--ok-bg); }
+  .pill.warn { color: var(--warn); background: var(--warn-bg); }
+  .pill.info { color: #1d4ed8; background: #eff4ff; }
+  .link-btn { border: 0; background: none; padding: 0; color: #2563eb; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .link-btn:hover { text-decoration: underline; }
+  .link-btn.danger { color: var(--danger); }
+  .hint-line { margin-top: 12px; font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+  .check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+  .check input { width: 15px; height: 15px; accent-color: #2f6bff; }
+  .toast {
+    display: none; margin-top: 12px; padding: 9px 12px; border-radius: 11px; font-size: 13px;
+    background: #eff4ff; color: #1d4ed8; border: 1px solid #d1e0ff;
+  }
+  .toast.show { display: block; }
+  .toast.err { background: var(--danger-bg); color: var(--danger); border-color: #fecdca; }
+  .toast.ok { background: var(--ok-bg); color: var(--ok); border-color: #abefc6; }
+  .sec-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .sec-title h2 { font-size: 15px; margin: 0; }
+  .sec-title .meta { font-size: 12px; color: var(--muted); }
+  .token-box {
+    display: none; width: 100%; resize: vertical; min-height: 76px; max-height: 200px;
+    border: 1px solid #d0d5dd; border-radius: 13px; padding: 12px 13px; background: #f8fafc;
+    font-family: var(--mono); font-size: 13px; line-height: 1.5; color: #101828;
+    word-break: break-all; outline: none;
+  }
+  .token-box:focus { border-color: #84adff; box-shadow: 0 0 0 3px rgba(47, 107, 255, .15); }
+  .token-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .empty { padding: 16px; border: 1px dashed #cfd6e4; border-radius: 13px; color: var(--muted); font-size: 13px; text-align: center; background: #fafbfd; }
+  .history { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; display: none; }
+  .history h3 { font-size: 12.5px; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+  .hist-item { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 12.5px; }
+  .hist-item:last-child { border-bottom: 0; }
+  .hist-item .when { color: var(--muted); flex: none; width: 92px; }
+  .hist-item .tok { font-family: var(--mono); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .steps li { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; color: #344054; }
+  .steps .num {
+    flex: none; width: 22px; height: 22px; border-radius: 50%; background: #eff4ff; color: #1d4ed8;
+    font-size: 12px; font-weight: 700; display: grid; place-items: center; margin-top: 1px;
+  }
+  footer { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .fine { margin-top: 12px; font-size: 12px; color: #98a2b3; line-height: 1.6; }
+  code.inline { font-family: var(--mono); font-size: 12px; background: #f2f4f7; padding: 1px 5px; border-radius: 5px; }
+  [hidden] { display: none !important; }
+  .field {
+    width: 100%; font: inherit; font-size: 15px; color: var(--ink);
+    border: 1px solid #d0d5dd; border-radius: 12px; padding: 11px 13px; background: #f8fafc; outline: none;
+  }
+  .field:focus { border-color: #84adff; background: #fff; box-shadow: 0 0 0 3px rgba(47, 107, 255, .15); }
+  .lock-screen, .modal-mask {
+    position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px;
+    background: rgba(16, 24, 40, .38); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  .lock-screen { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .lock-card, .modal-card {
+    width: 100%; max-width: 360px; background: var(--card); border-radius: 20px; padding: 26px 22px 22px;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 18px 48px rgba(16, 24, 40, .14);
+  }
+  .lock-card { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+  .lock-card .logo { width: 56px; height: 56px; border-radius: 16px; margin-bottom: 2px; }
+  .lock-card h2, .modal-card h2 { margin: 0; font-size: 19px; }
+  .lock-sub { margin: 0; color: var(--muted); font-size: 13px; }
+  .lock-err { min-height: 18px; font-size: 13px; color: var(--danger); font-weight: 600; }
+  .lock-card .field { text-align: center; letter-spacing: 1px; }
+  .lock-card .btn-primary { width: 100%; justify-content: center; margin-top: 2px; }
+  .modal-card { display: flex; flex-direction: column; gap: 11px; }
+  .modal-card label { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; }
+  .modal-err { min-height: 17px; font-size: 12.5px; color: var(--danger); font-weight: 600; }
+  .shake { animation: shake .32s ease; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-7px); }
+    75% { transform: translateX(7px); }
+  }
+  @media (max-width: 620px) {
+    .grid { grid-template-columns: 1fr; }
+    h1 { font-size: 19px; }
+    .hist-item .when { width: 74px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>
+      </svg>
+    </div>
+    <div>
+      <h1>{{ app_name }}</h1>
+      <p>本地抓包自动识别 Token · 只解密 uqbike 域名 · 数据只保存在这台电脑上</p>
+    </div>
+  </header>
+
+  <!-- 抓取状态 -->
+  <section class="card">
+    <div class="status-row">
+      <div class="status-main">
+        <span class="dot" id="state-dot"></span>
+        <div style="min-width:0">
+          <div class="state-text" id="state-text">抓取未开启</div>
+          <div class="state-sub" id="state-sub">点右侧按钮开始，首次会自动安装本地证书</div>
+        </div>
+      </div>
+      <button type="button" class="btn-primary btn-big" id="btn-toggle">开启抓取</button>
+    </div>
+
+    <div class="grid">
+      <div class="cell">
+        <div class="k">本地证书</div>
+        <div class="v" id="ca-cell">检测中…</div>
+      </div>
+      <div class="cell">
+        <div class="k">抓包端口（仅本机）</div>
+        <div class="v"><span id="port-text">127.0.0.1:8899</span></div>
+      </div>
+      <div class="cell">
+        <div class="k">自动停止</div>
+        <div class="v"><span id="deadline-text">空闲 10 分钟后自动停止</span></div>
+      </div>
+    </div>
+
+    <div class="hint-line">
+      <label class="check"><input type="checkbox" id="auto-stop" checked> 抓到 Token 后自动停止并还原系统代理</label>
+      <span id="seen-hosts"></span>
+    </div>
+
+    <div class="toast" id="toast" role="status"></div>
+  </section>
+
+  <!-- Token 结果 -->
+  <section class="card">
+    <div class="sec-title">
+      <h2>抓到的 Token</h2>
+      <span class="meta" id="token-meta"></span>
+    </div>
+    <textarea class="token-box" id="token-box" readonly spellcheck="false" aria-label="抓到的 Token"></textarea>
+    <div class="empty" id="token-empty">还没有抓到 Token —— 按下面的步骤操作，抓到后会立刻显示在这里。</div>
+    <div class="token-actions" id="token-actions" style="display:none">
+      <button type="button" class="btn-primary" id="btn-copy">复制 Token</button>
+      <button type="button" class="btn-ghost" id="btn-clear">清空记录</button>
+    </div>
+    <div class="history" id="history">
+      <h3>历史记录（最近 20 条，新→旧）</h3>
+      <div id="history-list"></div>
+    </div>
+  </section>
+
+  <!-- 使用步骤 -->
+  <section class="card">
+    <div class="sec-title"><h2>怎么用</h2></div>
+    <ol class="steps">
+      <li><span class="num">1</span><span>点上面的 <b>开启抓取</b>：首次会自动生成并信任本地证书，并把系统代理临时指向本机抓包端口（原来的代理设置会备份，停止时原样还原）。</span></li>
+      <li><span class="num">2</span><span>打开车辆小程序 / App，进入「附近」或「我的」页面刷新一下（点两下让页面发请求）。</span></li>
+      <li><span class="num">3</span><span>抓到后 Token 会显示在上面，点 <b>复制 Token</b>；默认 3 秒后自动停止抓取并还原系统代理。</span></li>
+      <li><span class="num">4</span><span>把 Token 粘贴到 Orahako 插件「理享界」的登录框即可（前缀大小写都能识别）。</span></li>
+    </ol>
+  </section>
+
+  <footer>
+    <button type="button" class="btn-ghost btn-sm" id="btn-reinstall-ca">重新安装证书</button>
+    <button type="button" class="btn-ghost btn-sm" id="btn-remove-ca">移除本地证书</button>
+    <button type="button" class="btn-ghost btn-sm" id="btn-change-pwd">修改访问密码</button>
+    <button type="button" class="btn-ghost btn-sm" id="btn-lock">锁定</button>
+    <button type="button" class="btn-danger btn-sm" id="btn-shutdown">退出程序</button>
+  </footer>
+  <p class="fine">
+    本工具只在本机 127.0.0.1 运行：仅解密发往 <code class="inline" id="domain-text">uqbike.cn / uqbike.com</code> 的流量用于提取 Token，
+    其他网站原样转发、不记录、不保存；不会向任何外部服务器上传数据。直接关闭本页面不影响抓取，
+    点「退出程序」或关闭程序窗口会自动停止抓取并还原系统代理。
+    抓到的 Token 保存在 <code class="inline" id="token-file-text">data/token.txt</code>。
+    打开页面需要输入访问密码（初始密码见使用说明，解锁后本浏览器 30 天内免输，可在下方修改密码或立即锁定）。
+  </p>
+</div>
+
+<!-- 访问密码锁屏 -->
+<div class="lock-screen" id="lock-screen" hidden>
+  <form class="lock-card" id="lock-form" autocomplete="off">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+      </svg>
+    </div>
+    <h2>请输入访问密码</h2>
+    <p class="lock-sub">本工具已上锁，输入访问密码后继续使用</p>
+    <input type="password" class="field" id="lock-pass" placeholder="访问密码" maxlength="64" inputmode="numeric" autocomplete="off" aria-label="访问密码">
+    <div class="lock-err" id="lock-err" role="alert"></div>
+    <button type="submit" class="btn-primary btn-big" id="lock-btn">解锁</button>
+  </form>
+</div>
+
+<!-- 修改密码 -->
+<div class="modal-mask" id="pwd-modal" hidden>
+  <form class="modal-card" id="pwd-form" autocomplete="off">
+    <h2>修改访问密码</h2>
+    <p class="lock-sub" id="pwd-sub">修改后下次解锁请使用新密码（6–64 位）。</p>
+    <label>当前密码<input type="password" class="field" id="pwd-current" maxlength="64" autocomplete="off"></label>
+    <label>新密码<input type="password" class="field" id="pwd-next" maxlength="64" autocomplete="off"></label>
+    <label>确认新密码<input type="password" class="field" id="pwd-confirm" maxlength="64" autocomplete="off"></label>
+    <div class="modal-err" id="pwd-err" role="alert"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn-ghost" id="pwd-cancel">取消</button>
+      <button type="submit" class="btn-primary" id="pwd-save">保存新密码</button>
+    </div>
+  </form>
+</div>
+
+<script>
+(function () {
+  var S = null;
+  var busy = false;
+  var toastTimer = null;
+
+  function $(id) { return document.getElementById(id); }
+
+  function fmtTime(sec) {
+    if (!sec) return "";
+    var d = new Date(sec * 1000);
+    function p(n) { return n < 10 ? "0" + n : "" + n; }
+    return p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+  }
+
+  function fmtClock(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return (m < 10 ? "0" + m : m) + ":" + (s < 10 ? "0" + s : s);
+  }
+
+  function toast(msg, kind) {
+    var el = $("toast");
+    if (!msg) { el.className = "toast"; el.textContent = ""; return; }
+    el.textContent = msg;
+    el.className = "toast show" + (kind ? " " + kind : "");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.className = "toast"; }, 5200);
+  }
+
+  function api(path, body) {
+    var opt = { method: body === undefined ? "GET" : "POST", headers: { "Accept": "application/json" }, credentials: "same-origin" };
+    if (body !== undefined) {
+      opt.headers["Content-Type"] = "application/json";
+      opt.body = JSON.stringify(body);
+    }
+    return fetch(path, opt).then(function (r) {
+      return r.json().then(function (j) {
+        if (r.status === 401) {
+          showLock((j && j.msg) || "");
+          return { ok: false, locked: true, msg: "", data: null };
+        }
+        return j;
+      });
+    }).catch(function (e) {
+      return { ok: false, msg: "和本地服务通信失败：" + e, data: S };
+    });
+  }
+
+  // ---- 访问密码 / 锁屏 ----
+  var locked = true;
+  var pollTimer = null;
+
+  function showLock(msg) {
+    locked = true;
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    $("lock-screen").hidden = false;
+    if (msg) $("lock-err").textContent = msg;
+    setTimeout(function () { try { $("lock-pass").focus(); } catch (e) {} }, 60);
+  }
+
+  function startPolling() {
+    locked = false;
+    $("lock-screen").hidden = true;
+    $("lock-err").textContent = "";
+    $("lock-pass").value = "";
+    if (pollTimer) return;
+    refresh(true);
+    pollTimer = setInterval(function () { refresh(false); }, 1000);
+  }
+
+  function copyText(text, okMsg) {
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      toast(ok ? (okMsg || "已复制") : "复制失败，请手动选中文本框内容复制", ok ? "ok" : "err");
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast(okMsg || "已复制", "ok"); }, fallback);
+    } else fallback();
+  }
+
+  function render(data) {
+    S = data;
+    var enabled = !!data.enabled;
+    var capturedThisRun = enabled && data.hits > 0 && data.last_at >= data.started_at;
+
+    // 状态区
+    var dot = $("state-dot");
+    var text = $("state-text");
+    var sub = $("state-sub");
+    var toggle = $("btn-toggle");
+    if (!enabled) {
+      var hasToken = !!data.last_token;
+      dot.className = "dot" + (hasToken ? " ok" : "");
+      text.textContent = hasToken ? "抓取未开启 · 已有可用 Token" : "抓取未开启";
+      sub.textContent = hasToken ? "点「开启抓取」可以重新抓一个" : "点右侧按钮开始，首次会自动安装本地证书";
+      toggle.textContent = "开启抓取";
+      toggle.className = "btn-primary btn-big";
+    } else if (capturedThisRun) {
+      dot.className = "dot ok";
+      text.textContent = "已抓到 Token";
+      sub.textContent = data.auto_stop_on_hit ? "马上会自动停止抓取并还原系统代理，也可以手动停止" : "正在持续监听，抓完请记得点「停止抓取」还原代理";
+      toggle.textContent = "停止抓取";
+      toggle.className = "btn-danger btn-big";
+    } else {
+      dot.className = "dot on";
+      text.textContent = "抓取中 · 等待请求";
+      sub.textContent = "现在去 App / 小程序里打开车辆页面点两下";
+      toggle.textContent = "停止抓取";
+      toggle.className = "btn-danger btn-big";
+    }
+
+    // 证书
+    var caCell = $("ca-cell");
+    caCell.innerHTML = "";
+    var pill = document.createElement("span");
+    if (data.ca_trusted) {
+      pill.className = "pill ok"; pill.textContent = "已信任";
+      caCell.appendChild(pill);
+    } else {
+      pill.className = "pill warn"; pill.textContent = data.ca_ready ? "未信任" : "未生成";
+      caCell.appendChild(pill);
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "link-btn"; b.textContent = "安装证书";
+      b.addEventListener("click", function () { act("/api/install-ca", {}); });
+      caCell.appendChild(b);
+    }
+
+    $("port-text").textContent = "127.0.0.1:" + data.port;
+    $("seen-hosts").textContent = (data.seen_hosts && data.seen_hosts.length)
+      ? "最近经过代理的域名：" + data.seen_hosts.slice(-4).join("、")
+      : "";
+
+    // 倒计时 / 自动停止
+    var dl = $("deadline-text");
+    if (enabled && data.deadline_at) {
+      var left = data.deadline_at - data.now;
+      dl.textContent = data.hits > 0
+        ? "无新请求 " + fmtClock(left) + " 后自动停止"
+        : "一直没抓到的话 " + fmtClock(left) + " 后自动停止";
+    } else {
+      dl.textContent = "空闲 10 分钟后自动停止";
+    }
+    var chk = $("auto-stop");
+    if (chk.checked !== !!data.auto_stop_on_hit) chk.checked = !!data.auto_stop_on_hit;
+
+    // Token 区
+    var box = $("token-box");
+    var empty = $("token-empty");
+    var actions = $("token-actions");
+    var meta = $("token-meta");
+    if (data.last_token) {
+      box.style.display = "block";
+      if (box.value !== data.last_token) box.value = data.last_token;
+      empty.style.display = "none";
+      actions.style.display = "flex";
+      meta.textContent = "捕获于 " + fmtTime(data.last_at) + (data.last_host ? " · 来自 " + data.last_host : "") +
+        (data.hits ? " · 已命中 " + data.hits + " 次" : "");
+    } else {
+      box.style.display = "none";
+      box.value = "";
+      empty.style.display = "block";
+      actions.style.display = "none";
+      meta.textContent = "";
+    }
+
+    // 历史
+    var hist = $("history");
+    var list = $("history-list");
+    var items = data.history || [];
+    if (items.length > 0) {
+      hist.style.display = "block";
+      list.innerHTML = "";
+      items.forEach(function (item) {
+        var row = document.createElement("div");
+        row.className = "hist-item";
+        var when = document.createElement("span");
+        when.className = "when"; when.textContent = fmtTime(item.at);
+        var tok = document.createElement("span");
+        tok.className = "tok";
+        tok.textContent = item.token;
+        tok.title = item.token;
+        var btn = document.createElement("button");
+        btn.type = "button"; btn.className = "link-btn"; btn.textContent = "复制";
+        btn.addEventListener("click", function () { copyText(item.token, "已复制这条 Token"); });
+        row.appendChild(when); row.appendChild(tok); row.appendChild(btn);
+        list.appendChild(row);
+      });
+    } else {
+      hist.style.display = "none";
+      list.innerHTML = "";
+    }
+
+    if (data.token_file) $("token-file-text").textContent = data.token_file;
+    if (data.target_domains) $("domain-text").textContent = data.target_domains.join(" / ");
+  }
+
+  function refresh(showErrors) {
+    if (busy || locked) return Promise.resolve();
+    busy = true;
+    return api("/api/status").then(function (r) {
+      if (r && r.ok && r.data) {
+        render(r.data);
+      } else if (showErrors && r && r.msg) {
+        toast(r.msg, "err");
+      }
+    }).finally(function () { busy = false; });
+  }
+
+  function act(path, body, okKind) {
+    if (busy) return;
+    busy = true;
+    api(path, body).then(function (r) {
+      if (r && r.locked) {
+        busy = false;
+        if (r.ok) { showLock(r.msg || ""); toast("已锁定", "ok"); }
+        return;
+      }
+      if (r && r.data) render(r.data);
+      if (r && r.msg) toast(r.msg, r.ok ? (okKind || "ok") : "err");
+    }).finally(function () { busy = false; });
+  }
+
+  $("btn-toggle").addEventListener("click", function () {
+    if (!S) return;
+    act(S.enabled ? "/api/stop" : "/api/start", {});
+  });
+  $("btn-copy").addEventListener("click", function () {
+    if (!S || !S.last_token) return;
+    copyText(S.last_token, "Token 已复制，去 Orahako 插件里粘贴登录吧");
+  });
+  $("btn-clear").addEventListener("click", function () {
+    if (!confirm("确定清空已抓到的 Token 与历史记录吗？")) return;
+    act("/api/clear", {});
+  });
+  $("auto-stop").addEventListener("change", function (e) {
+    act("/api/options", { auto_stop_on_hit: !!e.target.checked });
+  });
+  $("btn-reinstall-ca").addEventListener("click", function () { act("/api/install-ca", {}); });
+  $("btn-remove-ca").addEventListener("click", function () {
+    if (!confirm("移除后抓包会失败（需要重新安装）。确定把本地证书从系统根证书里移除吗？")) return;
+    act("/api/uninstall-ca", {});
+  });
+  $("btn-shutdown").addEventListener("click", function () {
+    if (!confirm("退出会停止抓取并还原系统代理，确定退出吗？")) return;
+    act("/api/shutdown", {});
+  });
+
+  // 解锁
+  $("lock-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var pwd = $("lock-pass").value;
+    if (!pwd) {
+      $("lock-err").textContent = "请输入访问密码";
+      $("lock-pass").focus();
+      return;
+    }
+    var btn = $("lock-btn");
+    if (btn.disabled) return;
+    btn.disabled = true;
+    $("lock-err").textContent = "";
+    fetch("/api/unlock", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({ password: pwd })
+    }).then(function (r) { return r.json(); }).then(function (r) {
+      btn.disabled = false;
+      if (r && r.ok) {
+        startPolling();
+        busy = false;
+        refresh(true);
+        toast("已解锁", "ok");
+      } else {
+        $("lock-err").textContent = (r && r.msg) || "密码不正确";
+        var card = $("lock-form");
+        card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake");
+        $("lock-pass").select();
+      }
+    }).catch(function (e) {
+      btn.disabled = false;
+      $("lock-err").textContent = "和本地服务通信失败：" + e;
+    });
+  });
+
+  // 锁定
+  $("btn-lock").addEventListener("click", function () {
+    act("/api/lock", {});
+  });
+
+  // 修改密码
+  function openPwdModal() {
+    $("pwd-current").value = "";
+    $("pwd-next").value = "";
+    $("pwd-confirm").value = "";
+    $("pwd-err").textContent = "";
+    $("pwd-modal").hidden = false;
+    setTimeout(function () { try { $("pwd-current").focus(); } catch (e) {} }, 60);
+  }
+  function closePwdModal() { $("pwd-modal").hidden = true; }
+  $("btn-change-pwd").addEventListener("click", openPwdModal);
+  $("pwd-cancel").addEventListener("click", closePwdModal);
+  $("pwd-modal").addEventListener("click", function (e) {
+    if (e.target === $("pwd-modal")) closePwdModal();
+  });
+  $("pwd-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var cur = $("pwd-current").value;
+    var next = $("pwd-next").value;
+    var confirm2 = $("pwd-confirm").value;
+    var err = $("pwd-err");
+    if (!cur) { err.textContent = "请输入当前密码"; return; }
+    if (next.length < 6 || next.length > 64) { err.textContent = "新密码长度需在 6–64 位之间"; return; }
+    if (next !== confirm2) { err.textContent = "两次输入的新密码不一致"; return; }
+    if (next === cur) { err.textContent = "新密码不能和当前密码相同"; return; }
+    var btn = $("pwd-save");
+    if (btn.disabled) return;
+    btn.disabled = true;
+    err.textContent = "";
+    api("/api/password", { current: cur, next: next }).then(function (r) {
+      btn.disabled = false;
+      if (r && r.ok) {
+        if (r.data) render(r.data);
+        closePwdModal();
+        toast(r.msg || "访问密码已修改", "ok");
+      } else {
+        err.textContent = (r && r.msg) || "修改失败";
+      }
+    });
+  });
+
+  // 启动：先问服务是否锁定
+  function boot() {
+    fetch("/api/auth", { headers: { "Accept": "application/json" }, credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (r && r.ok && r.data && r.data.locked) showLock("");
+        else startPolling();
+      })
+      .catch(function () { setTimeout(boot, 600); });
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

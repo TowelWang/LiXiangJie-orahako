@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState, type FormEvent } from "react"
 import {
   AlertTriangle,
   Bike,
-  Crosshair,
+  Loader2,
   LocateFixed,
   MapPin,
-  RotateCcw,
+  Moon,
   ScanLine,
   Search,
+  Sun,
 } from "lucide-react"
 import { toast } from "sonner"
 import {
@@ -24,7 +25,7 @@ import {
   cn,
 } from "@orahako/ui-primitives"
 import type { XlbPageProps } from "../ui-types"
-import { DEFAULT_CONFIG, fmtAge, fmtDistance } from "../utils"
+import { fmtAge, fmtDistance } from "../utils"
 import { LoginView } from "../ui/common"
 import { LeafletMap, type MapMarker } from "../ui/LeafletMap"
 import { MachineDetailSheet } from "../ui/MachineDetailSheet"
@@ -168,18 +169,27 @@ export function NearbyPage(props: XlbPageProps) {
         <div className="relative h-[300px] w-full sm:h-[360px]">
           <LeafletMap
             center={mapCenter}
-            zoom={15}
+            zoom={16}
+            night={xlb.mapNight}
             markers={markers}
             polygon={polygon}
             onMarkerClick={(id) => act.openDetail(id)}
             onCenterChange={(point) => setDraft(point)}
           />
-          {draft ? (
-            <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
-              <Crosshair className="size-9 text-primary drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)]" />
-            </div>
-          ) : null}
-          <div className="pointer-events-none absolute top-2.5 left-1/2 z-10 -translate-x-1/2">
+          <div className="xlb-map-center" aria-hidden="true">
+            <svg className="xlb-center-pin" viewBox="0 0 30 40" width="30" height="40">
+              <path
+                d="M15 38.2C15 38.2 2.6 24.4 2.6 14.2A12.4 12.4 0 0 1 27.4 14.2C27.4 24.4 15 38.2 15 38.2Z"
+                fill="#12b668"
+                stroke="#fff"
+                strokeWidth="2"
+                strokeLinejoin="round"
+              />
+              <circle cx="15" cy="14.2" r="4.6" fill="#fff" />
+            </svg>
+            <span className="xlb-center-dot" />
+          </div>
+          <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 whitespace-nowrap">
             <Badge
               variant="secondary"
               className="h-6 gap-1 border-transparent bg-card/88 px-2 text-xs shadow-sm backdrop-blur-md"
@@ -188,46 +198,46 @@ export function NearbyPage(props: XlbPageProps) {
               {centerText}
             </Badge>
           </div>
+          <button
+            type="button"
+            className="xlb-map-theme-btn"
+            onClick={() => act.toggleMapNight()}
+            title={t("nearby.toggleTheme")}
+            aria-label={t("nearby.toggleTheme")}
+          >
+            {xlb.mapNight ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
+            <span>{xlb.mapNight ? t("nearby.dayMode") : t("nearby.nightMode")}</span>
+          </button>
+          <button
+            type="button"
+            className="xlb-map-fab"
+            onClick={locateMe}
+            disabled={locating || undefined}
+            title={t("nearby.useMyLocation")}
+            aria-label={t("nearby.useMyLocation")}
+          >
+            {locating ? <Loader2 className="size-5 animate-spin" /> : <LocateFixed className="size-5" />}
+          </button>
         </div>
 
-        <div className="flex flex-col gap-2 px-3 py-3">
-          {draft ? (
-            <div className="flex items-center gap-2">
-              <span className="min-w-0 flex-1 text-xs text-muted-foreground">{t("nearby.pickHint")}</span>
-              <Button
-                type="button"
-                size="sm"
-                className="shrink-0"
-                onClick={() => {
-                  const point = draft
-                  setDraft(null)
-                  act.setCenter(point.lat, point.lng, "map", { query: true })
-                }}
-              >
-                <Search />
-                {t("nearby.searchHere")}
-              </Button>
-            </div>
-          ) : null}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button type="button" size="sm" variant="outline" disabled={locating} onClick={locateMe}>
-              <LocateFixed />
-              {locating ? t("nearby.locating") : t("nearby.useMyLocation")}
-            </Button>
+        {draft ? (
+          <div className="flex items-center gap-2 px-3 py-3">
+            <span className="min-w-0 flex-1 text-xs text-muted-foreground">{t("nearby.pickHint")}</span>
             <Button
               type="button"
               size="sm"
-              variant="ghost"
+              className="shrink-0"
               onClick={() => {
+                const point = draft
                 setDraft(null)
-                act.setCenter(DEFAULT_CONFIG.lat, DEFAULT_CONFIG.lng, "default", { query: true })
+                act.setCenter(point.lat, point.lng, "map", { query: true })
               }}
             >
-              <RotateCcw />
-              {t("nearby.resetCenter")}
+              <Search />
+              {t("nearby.searchHere")}
             </Button>
           </div>
-        </div>
+        ) : null}
       </div>
 
       {xlb.nearbyLoading && !nearby ? (

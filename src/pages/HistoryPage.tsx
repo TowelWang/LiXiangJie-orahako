@@ -137,6 +137,7 @@ function RideDetailSheet({
                     <LeafletMap
                       center={trackCenter}
                       zoom={15}
+                      night={xlb.mapNight}
                       track={{ points: track.data.points, gcj: track.data.gcj }}
                     />
                   </div>
