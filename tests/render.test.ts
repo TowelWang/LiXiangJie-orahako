@@ -307,6 +307,7 @@ test("附近页：地图、车辆列表与扫码入口，已去掉半径/统计/
   assert.ok(html.includes("xlb-map-center") && html.includes("xlb-center-pin"), "original center pin missing")
   assert.ok(html.includes("xlb-map-fab"))
   assert.ok(!html.includes("xlb-map-theme-btn"), "manual day/night toggle should be removed")
+  assert.ok(!html.includes("地图选点"), "center label badge should be removed")
   assert.ok(html.includes("定位到我的位置"))
   assert.ok(!html.includes("回到默认位置"))
   for (const removed of ["搜索半径", "可骑 2 辆", "已隐藏", "运营区", "车辆列表", "蓝点为可骑", "10.0 km"]) {

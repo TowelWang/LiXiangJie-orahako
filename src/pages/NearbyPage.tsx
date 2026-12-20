@@ -4,7 +4,6 @@ import {
   Bike,
   Loader2,
   LocateFixed,
-  MapPin,
   ScanLine,
   Search,
 } from "lucide-react"
@@ -127,12 +126,6 @@ export function NearbyPage(props: XlbPageProps) {
 
   const nearby = xlb.nearby
   const mapCenter = draft ?? { lat: xlb.center.lat, lng: xlb.center.lng }
-  const centerText =
-    xlb.center.label === "gps"
-      ? t("nearby.centerGps")
-      : xlb.center.label === "map"
-        ? t("nearby.centerMap")
-        : t("nearby.centerDefault")
 
   return (
     <div className="flex flex-col gap-4" data-page="lixiangjie-nearby">
@@ -187,15 +180,6 @@ export function NearbyPage(props: XlbPageProps) {
               <circle cx="15" cy="14.2" r="4.6" fill="#fff" />
             </svg>
             <span className="xlb-center-dot" />
-          </div>
-          <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 whitespace-nowrap">
-            <Badge
-              variant="secondary"
-              className="h-6 gap-1 border-transparent bg-card/88 px-2 text-xs shadow-sm backdrop-blur-md"
-            >
-              <MapPin className="size-3" />
-              {centerText}
-            </Badge>
           </div>
           <button
             type="button"
