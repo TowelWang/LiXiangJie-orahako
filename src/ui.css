@@ -35,6 +35,22 @@
   display: none;
 }
 
+/* 车辆点位单画布（LeafletMap 自绘）：覆盖在地图容器上、不拦截鼠标事件 */
+.xlb-map .xlb-dots-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 450;
+  pointer-events: none;
+}
+
+.xlb-map .xlb-dots-tip {
+  position: absolute;
+  z-index: 500;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  white-space: nowrap;
+}
+
 .xlb-map .leaflet-bar {
   border: 1px solid var(--border);
   border-radius: 10px;

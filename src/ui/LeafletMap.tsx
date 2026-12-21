@@ -65,6 +65,23 @@ const OFFLINE_BOUNDS: [[number, number], [number, number]] = [
   [39.91815569334178, 119.5563619735836],
 ]
 
+interface PreparedMarker {
+  id: string
+  latlng: L.LatLng
+  color: string
+  radius: number
+  selected: boolean
+  label?: string
+}
+
+interface HitPoint {
+  id: string
+  x: number
+  y: number
+  r: number
+  label?: string
+}
+
 function toGcjPair(lat: number, lng: number): [number, number] {
   const g = wgs2gcj(lat, lng)
   return [g[0], g[1]]
@@ -85,8 +102,10 @@ export function LeafletMap({
 }: LeafletMapProps) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<L.Map | null>(null)
-  const markerLayerRef = useRef<L.LayerGroup | null>(null)
   const shapeLayerRef = useRef<L.LayerGroup | null>(null)
+  /** 车辆点位走单张自绘 Canvas：上千个点拖拽/更新只重绘一张画布，不再创建上千个 Leaflet 图层 */
+  const markersRef = useRef<PreparedMarker[]>([])
+  const redrawRef = useRef<(() => void) | null>(null)
   const cbRef = useRef<{ onMarkerClick?: (id: string) => void; onCenterChange?: (p: Point) => void }>({})
   cbRef.current.onMarkerClick = onMarkerClick
   cbRef.current.onCenterChange = onCenterChange
@@ -153,7 +172,6 @@ export function LeafletMap({
     syncTiles()
     map.on("moveend zoomend", syncTiles)
 
-    markerLayerRef.current = L.layerGroup().addTo(map)
     shapeLayerRef.current = L.layerGroup().addTo(map)
     map.on("moveend", () => {
       if (suppressRef.current) return
@@ -161,28 +179,133 @@ export function LeafletMap({
       const [lat, lng] = gcj2wgs(c.lat, c.lng)
       cbRef.current.onCenterChange?.({ lat, lng })
     })
+
+    // 车辆点位画布：固定在视口上，拖动/缩放时用 rAF 节流重绘（上千个点用离屏小圆贴图 drawImage）
+    const canvas = document.createElement("canvas")
+    canvas.className = "xlb-dots-canvas"
+    el.appendChild(canvas)
+    const tip = document.createElement("div")
+    tip.className = "xlb-map-tip xlb-dots-tip"
+    tip.style.display = "none"
+    el.appendChild(tip)
+    const ctx = canvas.getContext("2d")
+    const dpr = Math.min(2, (typeof window !== "undefined" && window.devicePixelRatio) || 1)
+    const sprites = new Map<string, HTMLCanvasElement>()
+    let hits: HitPoint[] = []
+    let frame = 0
+
+    const getSprite = (color: string, radius: number, selected: boolean): HTMLCanvasElement | null => {
+      const key = `${color}|${radius}|${selected ? 1 : 0}`
+      const cached = sprites.get(key)
+      if (cached) return cached
+      const size = Math.ceil((radius + 2) * 2)
+      const c = document.createElement("canvas")
+      c.width = Math.round(size * dpr)
+      c.height = Math.round(size * dpr)
+      const cx = c.getContext("2d")
+      if (cx) {
+        cx.scale(dpr, dpr)
+        cx.beginPath()
+        cx.arc(size / 2, size / 2, radius, 0, Math.PI * 2)
+        cx.fillStyle = color
+        cx.fill()
+        cx.lineWidth = selected ? 2.5 : 2
+        cx.strokeStyle = "#ffffff"
+        cx.stroke()
+      }
+      sprites.set(key, c)
+      return c
+    }
+
+    const drawMarkers = () => {
+      frame = 0
+      if (!ctx) return
+      const w = el.clientWidth
+      const h = el.clientHeight
+      if (!w || !h) return
+      const pw = Math.round(w * dpr)
+      const ph = Math.round(h * dpr)
+      if (canvas.width !== pw || canvas.height !== ph) {
+        canvas.width = pw
+        canvas.height = ph
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.clearRect(0, 0, w, h)
+      hits = []
+      for (const m of markersRef.current) {
+        const p = map.latLngToContainerPoint(m.latlng)
+        if (p.x < -20 || p.y < -20 || p.x > w + 20 || p.y > h + 20) continue
+        const size = Math.ceil((m.radius + 2) * 2)
+        const sprite = getSprite(m.color, m.radius, m.selected)
+        if (sprite) ctx.drawImage(sprite, p.x - size / 2, p.y - size / 2, size, size)
+        hits.push({ id: m.id, x: p.x, y: p.y, r: m.radius + 3, label: m.label })
+      }
+    }
+    const scheduleMarkers = () => {
+      if (frame) return
+      frame = requestAnimationFrame(drawMarkers)
+    }
+    const findHit = (x: number, y: number): HitPoint | null => {
+      let best: HitPoint | null = null
+      let bestD = Infinity
+      for (const hit of hits) {
+        const dx = x - hit.x
+        const dy = y - hit.y
+        const d = dx * dx + dy * dy
+        if (d <= hit.r * hit.r && d < bestD) {
+          bestD = d
+          best = hit
+        }
+      }
+      return best
+    }
+    map.on("click", (e: L.LeafletMouseEvent) => {
+      const hit = findHit(e.containerPoint.x, e.containerPoint.y)
+      if (hit) cbRef.current.onMarkerClick?.(hit.id)
+    })
+    map.on("mousemove", (e: L.LeafletMouseEvent) => {
+      const hit = findHit(e.containerPoint.x, e.containerPoint.y)
+      if (hit && hit.label) {
+        tip.textContent = hit.label
+        tip.style.display = "block"
+        tip.style.left = `${e.containerPoint.x}px`
+        tip.style.top = `${e.containerPoint.y - hit.r - 2}px`
+      } else {
+        tip.style.display = "none"
+      }
+    })
+    map.on("mouseout", () => {
+      tip.style.display = "none"
+    })
+    map.on("move zoom resize viewreset", scheduleMarkers)
     mapRef.current = map
+    redrawRef.current = scheduleMarkers
 
     let observer: ResizeObserver | null = null
     if (typeof ResizeObserver !== "undefined") {
       observer = new ResizeObserver(() => {
         map.invalidateSize()
         syncTiles()
+        scheduleMarkers()
       })
       observer.observe(el)
     }
     const raf = requestAnimationFrame(() => {
       map.invalidateSize()
       syncTiles()
+      scheduleMarkers()
     })
 
     return () => {
       cancelAnimationFrame(raf)
+      if (frame) cancelAnimationFrame(frame)
       observer?.disconnect()
+      redrawRef.current = null
+      canvas.remove()
+      tip.remove()
       map.off()
       map.remove()
       mapRef.current = null
-      markerLayerRef.current = null
       shapeLayerRef.current = null
     }
   }, [])
@@ -199,32 +322,26 @@ export function LeafletMap({
     suppressRef.current = false
   }, [center.lat, center.lng])
 
-  // 车辆点位
+  // 车辆点位：只更新数据引用并通知画布重绘
   useEffect(() => {
-    const layer = markerLayerRef.current
-    if (!layer) return
-    layer.clearLayers()
+    const prepared: PreparedMarker[] = []
     for (const m of markers ?? []) {
       if (!Number.isFinite(m.lat) || !Number.isFinite(m.lng)) continue
       if (m.lat === 0 || m.lng === 0) continue
       const tone = m.tone ?? "ok"
       const selected = tone === "selected"
-      const marker = L.circleMarker(toGcjPair(m.lat, m.lng), {
+      const g = toGcjPair(m.lat, m.lng)
+      prepared.push({
+        id: m.id,
+        latlng: L.latLng(g[0], g[1]),
+        color: m.color ?? TONE_COLOR[tone],
         radius: m.radius ?? (selected ? 9 : 6),
-        color: "#ffffff",
-        weight: selected ? 2.5 : 2,
-        opacity: 0.95,
-        fillColor: m.color ?? TONE_COLOR[tone],
-        fillOpacity: 0.95,
+        selected,
+        label: m.label,
       })
-      if (m.label) {
-        marker.bindTooltip(m.label, { direction: "top", offset: [0, -4], className: "xlb-map-tip" })
-      }
-      marker.on("click", () => {
-        cbRef.current.onMarkerClick?.(m.id)
-      })
-      marker.addTo(layer)
     }
+    markersRef.current = prepared
+    redrawRef.current?.()
   }, [markers])
 
   // 运营区 + 轨迹 + 自动缩放
