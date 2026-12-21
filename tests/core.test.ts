@@ -280,8 +280,8 @@ test("XlbApi.nearby：过滤、排序、没电隐藏与自动扩大范围", asyn
     assert.equal(d.expanded_from, undefined)
   }
   {
-    // 半径 500 内没有车，但 10km 内有 → 自动扩大
-    const { http } = mockHttp((u) => {
+    // 半径 500 内没有车，但 10km 内有 → 本地自动扩大（不再发第二次请求）
+    const { http, urls } = mockHttp((u) => {
       if (u.pathname.endsWith("/machineStatus/getNearMachine.do")) {
         return { ret: 1, data: [machine({ userCode: "MID", machineNO: "MID", lat: center.lat + 0.05 })] }
       }
@@ -296,7 +296,73 @@ test("XlbApi.nearby：过滤、排序、没电隐藏与自动扩大范围", asyn
     assert.equal(d.expanded_from, 500)
     assert.equal(d.expanded_to, 10000)
     assert.equal(d.machines.length, 1)
+    assert.equal(urls.filter((u) => u.pathname.endsWith("/machineStatus/getNearMachine.do")).length, 1)
   }
+})
+
+test("XlbApi.nearby：一次拉全量车辆池，换中心/半径本地筛选，force 才重新请求", async () => {
+  const center = { lat: 39.9345, lng: 119.6106 }
+  let calls = 0
+  const { http, urls } = mockHttp((u) => {
+    if (u.pathname.endsWith("/machineStatus/getNearMachine.do")) {
+      calls += 1
+      return {
+        ret: 1,
+        data: [
+          { userCode: "NEAR", machineNO: "NEAR", socPercent: 80, lat: center.lat, lon: center.lng, posDt: freshDt() },
+          { userCode: "FAR", machineNO: "FAR", socPercent: 70, lat: center.lat + 0.05, lon: center.lng, posDt: freshDt() },
+        ],
+      }
+    }
+    return { ret: 0 }
+  })
+  const api = new XlbApi(http, TOKEN, { ...DEFAULT_CONFIG, radius: 1000, limit: 40 })
+
+  const r1 = await api.nearby(center.lat, center.lng, 1000, 40)
+  assert.equal(r1.ok, true)
+  assert.equal(r1.data?.in_radius, 1)
+  assert.equal(r1.data?.machines.length, 1)
+  assert.equal(calls, 1)
+  const first = urls.find((u) => u.pathname.endsWith("/machineStatus/getNearMachine.do"))
+  assert.equal(first?.searchParams.get("radius"), "20000")
+
+  // 换中心、换半径：都从同一份车辆池本地筛，不再请求接口
+  const r2 = await api.nearby(center.lat + 0.003, center.lng, 500, 40)
+  assert.equal(r2.ok, true)
+  assert.equal(r2.data?.machines.length, 1)
+  assert.ok((r2.data?.machines[0].distance ?? 0) > 300 && (r2.data?.machines[0].distance ?? 0) < 400)
+  const r3 = await api.nearby(center.lat, center.lng, 10000, 40)
+  assert.equal(r3.data?.in_radius, 2)
+  assert.equal(calls, 1)
+
+  // force=true 才重新拉全量
+  const r4 = await api.nearby(center.lat, center.lng, 1000, 40, true, true)
+  assert.equal(r4.data?.machines.length, 1)
+  assert.equal(calls, 2)
+
+  // 清空缓存后下一次重新请求
+  api.clearNearbyPool()
+  await api.nearby(center.lat, center.lng, 1000, 40)
+  assert.equal(calls, 3)
+})
+
+test("XlbApi.nearby：默认上限一次返回 40 辆以上全部可骑车辆", async () => {
+  const data = Array.from({ length: 60 }, (_, i) => ({
+    userCode: `C${i}`,
+    machineNO: `M${i}`,
+    socPercent: 80,
+    lat: 39.9345 + i * 0.0001,
+    lon: 119.6106,
+    posDt: freshDt(),
+  }))
+  const { http } = mockHttp((u) =>
+    u.pathname.endsWith("/machineStatus/getNearMachine.do") ? { ret: 1, data } : { ret: 0 }
+  )
+  const api = new XlbApi(http, TOKEN, { ...DEFAULT_CONFIG, radius: 3000 })
+  const r = await api.nearby(39.9345, 119.6106, 3000, DEFAULT_CONFIG.limit)
+  assert.equal(r.ok, true)
+  assert.equal(r.data?.in_radius, 60)
+  assert.equal(r.data?.machines.length, 60)
 })
 
 test("XlbApi.borrow：完整解锁编排（录入→校验→状态→订单→解锁）", async () => {

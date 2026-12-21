@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react"
 import {
   AlertTriangle,
   Bike,
@@ -26,18 +26,40 @@ import { LeafletMap, type MapMarker } from "../ui/LeafletMap"
 import { MachineDetailSheet } from "../ui/MachineDetailSheet"
 import { ScannerOverlay } from "../ui/ScannerOverlay"
 
-/** 电量圆环颜色（沿用原版阈值：≥60 绿、≥25 橙、<25 红） */
+/** 电量颜色（沿用原版阈值：≥60 绿、≥25 橙、<25 红，未知灰色）；列表圆环与地图点位共用 */
 function batteryColor(soc: number | null): string {
-  if (soc === null) return "var(--muted-foreground)"
+  if (soc === null) return "#9ca3af"
   if (soc >= 60) return "#12b668"
   if (soc >= 25) return "#f59e0b"
   return "#ef4444"
 }
 
-export function NearbyPage(props: XlbPageProps) {
-  const { t, locale, act, goUse } = props
+function parseSoc(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null
+  const n = Number(value)
+  if (!Number.isFinite(n) || n < 0) return null
+  return Math.trunc(n)
+}
+
+/** 单独在详情弹层里订阅 1s 心跳，上方 1000+ 辆车列表不跟着每秒重渲染 */
+function NearbyDetailSheet(props: XlbPageProps) {
   const xlb = props.useXlb()
   const nowMs = props.useClock()
+  return (
+    <MachineDetailSheet
+      t={props.t}
+      locale={props.locale}
+      xlb={xlb}
+      nowMs={nowMs}
+      act={props.act}
+      onGoUse={() => props.goUse()}
+    />
+  )
+}
+
+export function NearbyPage(props: XlbPageProps) {
+  const { t, locale, act } = props
+  const xlb = props.useXlb()
   const night = props.useAppearance().isDark
 
   const [codeInput, setCodeInput] = useState("")
@@ -101,6 +123,7 @@ export function NearbyPage(props: XlbPageProps) {
           lat: m.lat,
           lng: m.lng,
           tone: selected ? "selected" : "ok",
+          color: batteryColor(m.soc),
           radius: selected ? 9 : 6,
           label: `${m.user_code} · ${fmtDistance(m.distance)}`,
         })
@@ -111,11 +134,130 @@ export function NearbyPage(props: XlbPageProps) {
     const lon = d?.status.lon
     if (d && typeof lat === "number" && typeof lon === "number") {
       if (!list.some((item) => item.id === d.user_code)) {
-        list.push({ id: d.user_code, lat, lng: lon, tone: "selected", radius: 9, label: d.user_code })
+        list.push({
+          id: d.user_code,
+          lat,
+          lng: lon,
+          tone: "selected",
+          color: batteryColor(parseSoc(d.status.socPercent ?? d.status.soc)),
+          radius: 9,
+          label: d.user_code,
+        })
       }
     }
     return list
-  }, [xlb.nearby, xlb.detail])
+  }, [
+    xlb.nearby,
+    xlb.detail?.user_code,
+    xlb.detail?.status.lat,
+    xlb.detail?.status.lon,
+    xlb.detail?.status.socPercent,
+    xlb.detail?.status.soc,
+  ])
+
+  // 列表一次铺出全部车辆（1000+ 行）：缓存整段 JSX，输入车码等无关重渲染不重建列表
+  const machineList = useMemo<ReactNode>(() => {
+    const nearby = xlb.nearby
+    if (!nearby || nearby.machines.length === 0) return null
+    return (
+        <div
+          className="overflow-hidden rounded-2xl bg-card shadow-[0_1px_2px_oklch(0_0_0/0.04)] ring-1 ring-foreground/[0.05] dark:shadow-none dark:ring-foreground/10"
+          data-xlb-machines
+        >
+          {nearby.machines.map((m, index) => {
+            const soc = m.soc
+            const known = soc !== null
+            const pct = known ? Math.max(0, Math.min(100, Math.round(Number(soc)))) : 0
+            const metaParts: string[] = [t("nearby.mileage", { km: m.mileage })]
+            if (m.pos_age !== null) metaParts.push(t("nearby.posAge", { age: fmtAge(m.pos_age) }))
+            const batteryLabel = known ? t("nearby.battery", { soc }) : t("nearby.batteryUnknown")
+            return (
+              <div
+                key={m.user_code}
+                className={cn(
+                  "flex items-center gap-3 px-3.5 py-3",
+                  index > 0 && "border-t border-border/50",
+                  m.stale && "opacity-60"
+                )}
+              >
+                <button
+                  type="button"
+                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                  onClick={() => act.openDetail(m.user_code)}
+                >
+                  {/* 原版电量圆环：左侧大号百分比环，一眼看清电量 */}
+                  <span
+                    className="relative grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full"
+                    style={{
+                      background: known
+                        ? `conic-gradient(${batteryColor(soc)} ${pct}%, var(--muted) 0)`
+                        : "var(--muted)",
+                    }}
+                    aria-label={batteryLabel}
+                  >
+                    <span className="absolute inset-[5px] rounded-full bg-card" />
+                    <span
+                      className={cn(
+                        "relative z-10 font-mono text-xs font-bold tabular-nums",
+                        !known && "text-muted-foreground"
+                      )}
+                    >
+                      {known ? `${pct}%` : "?"}
+                    </span>
+                  </span>
+
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline gap-2">
+                      <span className="font-mono text-base font-bold tracking-wide tabular-nums">
+                        {m.user_code}
+                      </span>
+                      <span
+                        className={cn(
+                          "font-mono text-[13px] font-semibold",
+                          m.distance !== null && m.distance < 150 ? "text-primary" : "text-muted-foreground"
+                        )}
+                      >
+                        {m.distance !== null ? fmtDistance(m.distance) : "—"}
+                      </span>
+                    </span>
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
+                      <span>{metaParts.join(" · ")}</span>
+                      {m.stale ? (
+                        <span className="font-medium text-amber-700 dark:text-amber-400">{t("nearby.stale")}</span>
+                      ) : null}
+                    </span>
+                  </span>
+                </button>
+
+                <div className="flex shrink-0 flex-col gap-1.5">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    className="h-7 min-w-14 px-2 text-xs"
+                    disabled={ringing === m.user_code || undefined}
+                    onClick={() => void ringMachine(m)}
+                  >
+                    {ringing === m.user_code ? <Loader2 className="size-3 animate-spin" /> : null}
+                    {t("nearby.ring")}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="default"
+                    className="h-7 min-w-14 px-2 text-xs"
+                    disabled={xlb.unlocking || undefined}
+                    onClick={() => void act.unlock(m.user_code)}
+                  >
+                    {xlb.unlocking ? t("machine.unlocking") : t("nearby.unlock")}
+                  </Button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+    )
+  }, [xlb.nearby, xlb.unlocking, ringing, t, act])
 
   const polygon = useMemo(() => {
     const area = xlb.area
@@ -264,113 +406,9 @@ export function NearbyPage(props: XlbPageProps) {
         <UnlockIssueAlert t={t} issue={xlb.unlockIssue} onDismiss={() => act.dismissUnlockIssue()} />
       ) : null}
 
-      {nearby && nearby.machines.length > 0 ? (
-        <div
-          className="overflow-hidden rounded-2xl bg-card shadow-[0_1px_2px_oklch(0_0_0/0.04)] ring-1 ring-foreground/[0.05] dark:shadow-none dark:ring-foreground/10"
-          data-xlb-machines
-        >
-          {nearby.machines.map((m, index) => {
-            const soc = m.soc
-            const known = soc !== null
-            const pct = known ? Math.max(0, Math.min(100, Math.round(Number(soc)))) : 0
-            const metaParts: string[] = [t("nearby.mileage", { km: m.mileage })]
-            if (m.pos_age !== null) metaParts.push(t("nearby.posAge", { age: fmtAge(m.pos_age) }))
-            const batteryLabel = known ? t("nearby.battery", { soc }) : t("nearby.batteryUnknown")
-            return (
-              <div
-                key={m.user_code}
-                className={cn(
-                  "flex items-center gap-3 px-3.5 py-3",
-                  index > 0 && "border-t border-border/50",
-                  m.stale && "opacity-60"
-                )}
-              >
-                <button
-                  type="button"
-                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                  onClick={() => act.openDetail(m.user_code)}
-                >
-                  {/* 原版电量圆环：左侧大号百分比环，一眼看清电量 */}
-                  <span
-                    className="relative grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full"
-                    style={{
-                      background: known
-                        ? `conic-gradient(${batteryColor(soc)} ${pct}%, var(--muted) 0)`
-                        : "var(--muted)",
-                    }}
-                    aria-label={batteryLabel}
-                  >
-                    <span className="absolute inset-[5px] rounded-full bg-card" />
-                    <span
-                      className={cn(
-                        "relative z-10 font-mono text-xs font-bold tabular-nums",
-                        !known && "text-muted-foreground"
-                      )}
-                    >
-                      {known ? `${pct}%` : "?"}
-                    </span>
-                  </span>
+      {machineList}
 
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-baseline gap-2">
-                      <span className="font-mono text-base font-bold tracking-wide tabular-nums">
-                        {m.user_code}
-                      </span>
-                      <span
-                        className={cn(
-                          "font-mono text-[13px] font-semibold",
-                          m.distance !== null && m.distance < 150 ? "text-primary" : "text-muted-foreground"
-                        )}
-                      >
-                        {m.distance !== null ? fmtDistance(m.distance) : "—"}
-                      </span>
-                    </span>
-                    <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
-                      <span>{metaParts.join(" · ")}</span>
-                      {m.stale ? (
-                        <span className="font-medium text-amber-700 dark:text-amber-400">{t("nearby.stale")}</span>
-                      ) : null}
-                    </span>
-                  </span>
-                </button>
-
-                <div className="flex shrink-0 flex-col gap-1.5">
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="outline"
-                    className="h-7 min-w-14 px-2 text-xs"
-                    disabled={ringing === m.user_code || undefined}
-                    onClick={() => void ringMachine(m)}
-                  >
-                    {ringing === m.user_code ? <Loader2 className="size-3 animate-spin" /> : null}
-                    {t("nearby.ring")}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="default"
-                    className="h-7 min-w-14 px-2 text-xs"
-                    disabled={xlb.unlocking || undefined}
-                    onClick={() => void act.unlock(m.user_code)}
-                  >
-                    {xlb.unlocking ? t("machine.unlocking") : t("nearby.unlock")}
-                  </Button>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      ) : null}
-
-      <MachineDetailSheet
-        t={t}
-        locale={locale}
-        xlb={xlb}
-        nowMs={nowMs}
-        act={act}
-        onGoUse={() => goUse()}
-      />
+      <NearbyDetailSheet {...props} />
 
       {scanOpen ? (
         <ScannerOverlay

@@ -1,4 +1,9 @@
-import type { AppearanceSnapshot, DerivedComponentProps, ObservableSource } from "@orahako/sdk"
+import type {
+  AppearanceSnapshot,
+  DerivedComponentProps,
+  ObservableSource,
+  RouteLocation,
+} from "@orahako/sdk"
 import type { XlbController, XlbState } from "./controller"
 import type { XlbDictionary } from "./dictionary"
 
@@ -26,3 +31,20 @@ export type XlbPageProps = DerivedComponentProps<
 
 /** 仅带运行时（t / locale）的轻量 props，子组件用 */
 export type XlbTranslate = Pick<XlbPageProps, "t" | "locale">
+
+
+/** 首页扩展槽「宏萌智行」快捷入口的注入（仅总览首页显示，点击进入本插件附近页） */
+export interface XlbHomeEntryInject {
+  readonly hooks: {
+    readonly location: ObservableSource<RouteLocation>
+  }
+  readonly openPlugin: () => void
+}
+
+export type XlbHomeEntryProps = DerivedComponentProps<
+  Record<string, never>,
+  XlbDictionary,
+  undefined,
+  undefined,
+  XlbHomeEntryInject
+>

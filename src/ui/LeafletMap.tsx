@@ -13,6 +13,8 @@ export interface MapMarker {
   lat: number
   lng: number
   tone?: MapTone
+  /** 点位填充色（如按电量着色）；不传则按 tone 取默认色 */
+  color?: string
   label?: string
   radius?: number
 }
@@ -43,7 +45,7 @@ export interface LeafletMapProps {
 }
 
 const TONE_COLOR: Record<MapTone, string> = {
-  ok: "#2563eb",
+  ok: "#12b668",
   blocked: "#9ca3af",
   selected: "#f97316",
 }
@@ -107,6 +109,8 @@ export function LeafletMap({
       attributionControl: false,
       zoomAnimation: false,
       fadeAnimation: false,
+      // 整池 1000+ 辆车点位走 Canvas，拖拽/缩放比上千个 SVG 节点顺滑
+      preferCanvas: true,
     })
     L.control.zoom({ position: "topright" }).addTo(map)
     const attribution = L.control.attribution({ position: "bottomleft", prefix: false })
@@ -204,12 +208,13 @@ export function LeafletMap({
       if (!Number.isFinite(m.lat) || !Number.isFinite(m.lng)) continue
       if (m.lat === 0 || m.lng === 0) continue
       const tone = m.tone ?? "ok"
+      const selected = tone === "selected"
       const marker = L.circleMarker(toGcjPair(m.lat, m.lng), {
-        radius: m.radius ?? (tone === "selected" ? 9 : 6),
+        radius: m.radius ?? (selected ? 9 : 6),
         color: "#ffffff",
-        weight: 2,
+        weight: selected ? 2.5 : 2,
         opacity: 0.95,
-        fillColor: TONE_COLOR[tone],
+        fillColor: m.color ?? TONE_COLOR[tone],
         fillOpacity: 0.95,
       })
       if (m.label) {

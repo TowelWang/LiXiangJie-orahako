@@ -1,17 +1,17 @@
 {
   "name": "orahako-plugin-lixiangjie",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "private": true,
   "type": "module",
   "description": "Orahako API v1 feature plugin: 理享界（校园享车助手）",
   "scripts": {
     "typecheck": "tsc --noEmit",
     "pack": "orahako pack .",
-    "inspect": "orahako inspect cn.lixiangjie.terminal-1.0.3.zip",
+    "inspect": "orahako inspect cn.lixiangjie.terminal-1.0.4.zip",
     "test": "node --import tsx --test tests/*.test.ts",
     "shots": "node --import tsx scripts/market-shots.ts",
     "market:build": "node scripts/build-market.mjs",
-    "verify:market": "orahako verify-market market/plugins.json cn.lixiangjie.terminal-1.0.3.zip",
+    "verify:market": "orahako verify-market market/plugins.json cn.lixiangjie.terminal-1.0.4.zip",
     "release": "npm run typecheck && npm test && npm run pack && npm run market:build && npm run verify:market"
   },
   "dependencies": {

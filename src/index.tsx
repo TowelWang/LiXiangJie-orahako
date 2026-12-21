@@ -12,8 +12,9 @@ import { HistoryPage } from "./pages/HistoryPage"
 import { NearbyPage } from "./pages/NearbyPage"
 import { ProfilePage } from "./pages/ProfilePage"
 import { UsePage } from "./pages/UsePage"
+import { HomeEntryAction } from "./ui/HomeEntryAction"
 import { RidingDock } from "./ui/RidingDock"
-import type { XlbInject } from "./ui-types"
+import type { XlbHomeEntryInject, XlbInject } from "./ui-types"
 import "leaflet/dist/leaflet.css"
 import "./ui.css"
 
@@ -147,6 +148,27 @@ export default definePlugin({
           inject,
         },
         RidingDock
+      )
+    )
+
+    // 酸橙盒首页扩展槽「宏萌智行」快捷入口（仅 orahako.overview 首页显示）
+    ctx.slots.inject("shell.header.actions", () =>
+      ctx.slots.register(
+        {
+          id: "lixiangjie-home-entry",
+          slot: "shell.header.actions",
+          order: 20,
+          dictionary: xlbDictionary,
+          inject: (): XlbHomeEntryInject => ({
+            hooks: {
+              location: ctx.router.current,
+            },
+            openPlugin: () => {
+              ctx.router.push({ pluginId: PLUGIN_ID, pageId: "index" })
+            },
+          }),
+        },
+        HomeEntryAction
       )
     )
 

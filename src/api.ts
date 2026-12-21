@@ -88,11 +88,30 @@ function classifyTransportError(error: unknown): { msg: string; code: string } {
   return { msg: "网络连接失败，请检查网络", code: "NETWORK" }
 }
 
+/**
+ * 后端 getNearMachine.do 的 radius 只是粗略闸门：≥ 约 2000 就忽略中心返回整个运营区车辆池。
+ * 这里一次请求把全量车辆位置取回来缓存，拖动地图/换半径时本地按距离筛选，不再反复扫接口。
+ */
+const NEARBY_POOL_RADIUS = 20000
+const NEARBY_POOL_TTL_MS = 60_000
+
+interface PoolMachine {
+  user_code: string
+  machine_no: string
+  soc: number | null
+  mileage: number
+  lat: number | null
+  lng: number | null
+  pos_time: string
+  pos_ts: number | null
+}
+
 export class XlbApi {
   public token: string
   public config: XlbConfig
   private readonly http: Pick<PluginHttpService, "send">
   private parkPointsCache: { at: number; key: string; pts: JsonObject[] } | null = null
+  private nearbyPoolCache: { at: number; token: string; machines: PoolMachine[] } | null = null
 
   constructor(
     http: Pick<PluginHttpService, "send">,
@@ -187,16 +206,24 @@ export class XlbApi {
 
   // ---------------- 车辆 ----------------
 
+  /** 账号/登录态切换时清空车辆池缓存 */
+  clearNearbyPool(): void {
+    this.nearbyPoolCache = null
+  }
+
   /**
    * 附近车辆。radius 单位米，按自己算的直线距离筛，不用上游 radius 参数。
-   * 所设半径内一辆都没有才自动扩大到 10km。
+   * 整个车辆池只取一次并缓存（默认 60 秒），换中心/半径都在本地筛选；
+   * 所设半径内一辆都没有才自动扩大到 10km（同样本地计算，不再发第二次请求）。
+   * force=true 时忽略缓存重新拉全量。
    */
   async nearby(
     lat?: number,
     lng?: number,
     radius?: number,
     limit?: number,
-    autoExpand = true
+    autoExpand = true,
+    force = false
   ): Promise<XlbResult<NearbyData>> {
     const useLat = lat ?? this.config.lat
     const useLng = lng ?? this.config.lng
@@ -204,51 +231,71 @@ export class XlbApi {
     const useLimit = limit ?? this.config.limit ?? 40
     const freshHours = 24
 
-    const payload = await this.nearbyPool(useLat, useLng, Math.max(useRadius, 3000), freshHours)
-    if (!payload) return err("附近车辆查询失败", "BIZ")
-    const pool = payload.machines
-    const inside = pool.filter((m) => m.distance !== null && m.distance <= useRadius)
+    const pool = await this.fetchNearbyPool(useLat, useLng, force)
+    if (!pool.ok || !pool.data) {
+      return err(pool.msg || "附近车辆查询失败", pool.code || "BIZ")
+    }
+
+    const now = nowSec()
+    const all = pool.data.map((m) => this.toNearbyMachine(m, useLat, useLng, freshHours, now))
+    all.sort((a, b) => {
+      const na = a.distance === null ? 1 : 0
+      const nb = b.distance === null ? 1 : 0
+      return na - nb || (a.distance ?? 0) - (b.distance ?? 0)
+    })
+    const rideable = all.filter((m) => m.can_ride)
+    const inside = rideable.filter((m) => m.distance !== null && m.distance <= useRadius)
     const base: NearbyData = {
-      ...payload,
+      center: { lat: useLat, lng: useLng },
       radius: useRadius,
+      total: all.length,
+      rideable: rideable.length,
+      hidden: all.length - rideable.length,
       in_radius: inside.length,
       machines: inside.slice(0, useLimit),
     }
     if (inside.length > 0) return ok(base)
 
-    if (autoExpand && useRadius < 10000) {
-      const wide = await this.nearbyPool(useLat, useLng, 10000, freshHours)
-      if (wide && wide.rideable > 0) {
-        return ok({
-          ...wide,
-          expanded_from: useRadius,
-          expanded_to: 10000,
-          radius: 10000,
-          machines: wide.machines.slice(0, useLimit),
-        })
-      }
+    if (autoExpand && useRadius < 10000 && rideable.length > 0) {
+      return ok({
+        ...base,
+        expanded_from: useRadius,
+        expanded_to: 10000,
+        radius: 10000,
+        in_radius: rideable.length,
+        machines: rideable.slice(0, useLimit),
+      })
     }
     return ok(base)
   }
 
-  private async nearbyPool(
+  private async fetchNearbyPool(
     lat: number,
     lng: number,
-    radius: number,
-    freshHours: number
-  ): Promise<NearbyData | null> {
+    force: boolean
+  ): Promise<XlbResult<PoolMachine[]>> {
+    const cached = this.nearbyPoolCache
+    if (
+      !force &&
+      cached &&
+      cached.token === this.token &&
+      Date.now() - cached.at <= NEARBY_POOL_TTL_MS
+    ) {
+      return ok(cached.machines)
+    }
+
     const r = await this.get("/machineStatus/getNearMachine.do", {
       accountId: this.accountId,
       adAccountId: AD_ACCOUNT_ID,
       mapType: 2,
       lo: lng,
       la: lat,
-      radius,
+      radius: NEARBY_POOL_RADIUS,
       pageSize: 100,
     })
-    if (!r.ok) return null
+    if (!r.ok) return err(r.msg || "附近车辆查询失败", r.code || "BIZ")
 
-    const machines: NearbyMachine[] = []
+    const machines: PoolMachine[] = []
     const seen = new Set<string>()
     for (const item of asArray(r.data)) {
       if (!item || typeof item !== "object") continue
@@ -263,25 +310,7 @@ export class XlbApi {
       }
       const soc =
         typeof socRaw === "number" && !Number.isNaN(socRaw) && socRaw >= 0 ? Math.trunc(socRaw) : null
-
-      let distance: number | null = null
-      if (typeof m.lat === "number" && typeof m.lon === "number") {
-        distance = haversine(lat, lng, m.lat, m.lon)
-      }
       const posTime = String(m.posDt || m.batDt || "")
-      const posTs = posTime ? parseDt(posTime) : null
-      const posAge = posTs !== null ? nowSec() - posTs : null
-
-      let canRide = true
-      let block = ""
-      if (!soc) {
-        canRide = false
-        block = "没电了"
-      } else if (posAge === null || posAge > freshHours * 3600) {
-        canRide = false
-        block = "很久没上报，大概率已停用"
-      }
-
       machines.push({
         user_code: uc,
         machine_no: String(m.machineNO ?? ""),
@@ -289,27 +318,50 @@ export class XlbApi {
         mileage: m.surplusMileage || 0,
         lat: typeof m.lat === "number" ? m.lat : null,
         lng: typeof m.lon === "number" ? m.lon : null,
-        distance: distance !== null ? Math.round(distance * 10) / 10 : null,
         pos_time: posTime,
-        pos_age: posAge,
-        stale: posAge !== null && posAge > 6 * 3600,
-        can_ride: canRide,
-        block,
+        pos_ts: posTime ? parseDt(posTime) : null,
       })
     }
-    machines.sort((a, b) => {
-      const na = a.distance === null ? 1 : 0
-      const nb = b.distance === null ? 1 : 0
-      return na - nb || (a.distance ?? 0) - (b.distance ?? 0)
-    })
-    const rideable = machines.filter((m) => m.can_ride)
+    this.nearbyPoolCache = { at: Date.now(), token: this.token, machines }
+    return ok(machines)
+  }
+
+  private toNearbyMachine(
+    p: PoolMachine,
+    lat: number,
+    lng: number,
+    freshHours: number,
+    now: number
+  ): NearbyMachine {
+    let distance: number | null = null
+    if (p.lat !== null && p.lng !== null) {
+      distance = haversine(lat, lng, p.lat, p.lng)
+    }
+    const posAge = p.pos_ts !== null ? now - p.pos_ts : null
+
+    let canRide = true
+    let block = ""
+    if (!p.soc) {
+      canRide = false
+      block = "没电了"
+    } else if (posAge === null || posAge > freshHours * 3600) {
+      canRide = false
+      block = "很久没上报，大概率已停用"
+    }
+
     return {
-      center: { lat, lng },
-      radius,
-      total: machines.length,
-      rideable: rideable.length,
-      hidden: machines.length - rideable.length,
-      machines: rideable,
+      user_code: p.user_code,
+      machine_no: p.machine_no,
+      soc: p.soc,
+      mileage: p.mileage,
+      lat: p.lat,
+      lng: p.lng,
+      distance: distance !== null ? Math.round(distance * 10) / 10 : null,
+      pos_time: p.pos_time,
+      pos_age: posAge,
+      stale: posAge !== null && posAge > 6 * 3600,
+      can_ride: canRide,
+      block,
     }
   }
 

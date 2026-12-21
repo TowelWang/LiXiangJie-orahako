@@ -366,7 +366,8 @@ export class XlbController {
         if (typeof parsed.radius === "number" && Number.isFinite(parsed.radius)) {
           cfg.radius = Math.max(200, Math.min(Math.trunc(parsed.radius), 20000))
         }
-        if (typeof parsed.limit === "number" && Number.isFinite(parsed.limit)) cfg.limit = parsed.limit
+        // 旧版本地配置里 limit 是 40（只显示最近 40 辆），已废弃：统一回到默认全量上限
+        cfg.limit = DEFAULT_CONFIG.limit
       }
     } catch {
       /* 坏配置回退默认 */
@@ -450,6 +451,7 @@ export class XlbController {
     await this.safeSet(this.storage.secure, "token", extracted)
     this.feeCache = null
     this.detailCache.clear()
+    this.api.clearNearbyPool()
     this.update({
       loggedIn: true,
       token: extracted,
@@ -471,6 +473,7 @@ export class XlbController {
     this.api.token = ""
     this.cancelAutoRing()
     this.nearbyCache.clear()
+    this.api.clearNearbyPool()
     this.feeCache = null
     this.detailCache.clear()
     this.update((prev) => ({
@@ -596,7 +599,7 @@ export class XlbController {
     }
     const seq = ++this.nearbySeq
     this.update({ nearbyLoading: true, nearbyError: "" })
-    const r = await this.api.nearby(lat, lng, radius, s.config.limit)
+    const r = await this.api.nearby(lat, lng, radius, s.config.limit, true, force)
     if (this.disposed || seq !== this.nearbySeq) return
     if (!r.ok || !r.data) {
       if (r.code === "LOGIN_EXPIRED") {
@@ -985,7 +988,7 @@ export class XlbController {
       toast.success("解锁成功，可以直接骑了")
       this.openDetail(code)
       this.nearbyCache.clear()
-      void this.loadNearby()
+      void this.loadNearby(true)
       setTimeout(() => void this.refreshOrder(), 700)
       setTimeout(() => {
         if (this.snapshot().detailCode === code) void this.fetchDetail(true)
@@ -1058,7 +1061,7 @@ export class XlbController {
         setTimeout(() => void this.refreshOrder(), 900)
         if (this.snapshot().detailCode) void this.fetchDetail(true)
         this.nearbyCache.clear()
-        void this.loadNearby()
+        void this.loadNearby(true)
       } else {
         toast.error(r.msg || "还车失败")
         void this.refreshOrder()
@@ -1544,7 +1547,7 @@ export class XlbController {
     void this.refreshOrder()
     if (this.snapshot().detailCode) void this.fetchDetail(true)
     this.nearbyCache.clear()
-    void this.loadNearby()
+    void this.loadNearby(true)
     return { ok, msg }
   }
 

@@ -1,8 +1,8 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { JSDOM } from "jsdom"
-import type { PluginHttpService, PluginStorageService } from "@orahako/sdk"
-import type { XlbPageProps } from "../src/ui-types"
+import type { PluginHttpService, PluginStorageService, RouteLocation } from "@orahako/sdk"
+import type { XlbHomeEntryProps, XlbPageProps } from "../src/ui-types"
 import type { XlbState } from "../src/controller"
 import type { ComponentType, ReactNode } from "react"
 
@@ -110,6 +110,7 @@ const { UsePage } = await import("../src/pages/UsePage")
 const { HistoryPage } = await import("../src/pages/HistoryPage")
 const { ProfilePage } = await import("../src/pages/ProfilePage")
 const { RidingDock } = await import("../src/ui/RidingDock")
+const { HomeEntryAction } = await import("../src/ui/HomeEntryAction")
 
 const t = createTranslator(xlbDictionary, () => "zh")
 const tEn = createTranslator(xlbDictionary, () => "en")
@@ -142,6 +143,19 @@ function makeProps(controller: InstanceType<typeof XlbController>, dark = false)
     useXlb,
     useClock,
     useAppearance,
+    renderSlotChain: () => null,
+  }
+}
+
+
+function makeHomeEntryProps(location: RouteLocation): XlbHomeEntryProps {
+  const useLocation = <R = RouteLocation>(selector?: (value: RouteLocation) => R): R =>
+    selector ? selector(location) : castValue<R>(location)
+  return {
+    t,
+    locale: "zh",
+    useLocation,
+    openPlugin: () => {},
     renderSlotChain: () => null,
   }
 }
@@ -489,4 +503,29 @@ test("前端文案不含旧品牌与校名（中英文），插件名称为理�
     assert.ok(!zh.includes(banned), `zh markup should not contain "${banned}"`)
     assert.ok(!en.includes(banned), `en markup should not contain "${banned}"`)
   }
+})
+
+test("酸橙盒首页扩展槽快捷入口：仅首页总览显示，文字为宏萌智行", () => {
+  const home: RouteLocation = {
+    pathname: "/",
+    search: "?plugin=orahako.overview&page=index",
+    href: "/?plugin=orahako.overview&page=index",
+    pluginId: "orahako.overview",
+    pageId: "index",
+    params: {},
+  }
+  const html = renderToStaticMarkup(createElement(HomeEntryAction, makeHomeEntryProps(home)))
+  assert.ok(html.includes("data-home-entry"), "home entry button missing")
+  assert.ok(html.includes("宏萌智行"))
+  assert.ok(!html.includes("data-home-scan"))
+
+  const other: RouteLocation = {
+    pathname: "/",
+    search: "?plugin=cn.lixiangjie.terminal&page=use",
+    href: "/?plugin=cn.lixiangjie.terminal&page=use",
+    pluginId: "cn.lixiangjie.terminal",
+    pageId: "use",
+    params: {},
+  }
+  assert.equal(renderToStaticMarkup(createElement(HomeEntryAction, makeHomeEntryProps(other))), "")
 })

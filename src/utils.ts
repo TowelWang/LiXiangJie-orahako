@@ -9,7 +9,8 @@ export const DEFAULT_CONFIG: XlbConfig = {
   lat: 39.9048,
   lng: 119.5324,
   radius: 3000,
-  limit: 40,
+  // 附近列表一次铺出半径内的全部车辆（整池约 1000+ 辆）
+  limit: 5000,
 }
 
 export const AD_ACCOUNT_ID = "11423"

@@ -9,6 +9,10 @@ export const xlbDictionary = defineDictionary({
       history: "记录",
       profile: "我的",
     },
+    home: {
+      entry: "宏萌智行",
+      entryAria: "打开宏萌智行",
+    },
     common: {
       loading: "加载中…",
       retry: "重试",
@@ -269,6 +273,10 @@ export const xlbDictionary = defineDictionary({
       use: "Ride",
       history: "History",
       profile: "Me",
+    },
+    home: {
+      entry: "Hongmeng Zhixing",
+      entryAria: "Open Hongmeng Zhixing",
     },
     common: {
       loading: "Loading…",
