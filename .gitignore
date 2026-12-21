@@ -4,3 +4,4 @@ shots-tmp/
 .shots-tmp/
 *.zip
 *.miora
+/token-grabber/

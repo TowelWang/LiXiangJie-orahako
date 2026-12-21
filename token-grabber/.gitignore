@@ -1,7 +1,0 @@
-dist/
-data/
-build*/
-__pycache__/
-*.zip
-.shot/
-*.spec
