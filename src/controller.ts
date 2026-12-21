@@ -192,6 +192,10 @@ export class XlbController {
   private nearbySeq = 0
   private nearbyCache = new Map<string, { at: number; data: NearbyData }>()
   private detailSeq = 0
+  /** 计费规则按账号统一（费率一致），本次登录只取一次，所有车辆详情复用 */
+  private feeCache: { fee: JsonObject | null; fee_text: string } | null = null
+  /** 最近成功拿到的车辆详情，短时间重新打开先显示旧数据再后台刷新 */
+  private detailCache = new Map<string, { at: number; detail: MachineDetail }>()
 
   // 自动响铃节流
   private ringOrderNo = ""
@@ -389,6 +393,8 @@ export class XlbController {
         if (document.hidden) return
         this.lastOrderPoll = 0
         this.lastDetailPoll = 0
+        // 回到前台立即唤醒循环等待，到点/超时的还车不用等下一个 3s 切片
+        this.wakeAll()
         this.heartbeat()
       }
       document.addEventListener("visibilitychange", this.visibilityHandler)
@@ -442,6 +448,8 @@ export class XlbController {
       return false
     }
     await this.safeSet(this.storage.secure, "token", extracted)
+    this.feeCache = null
+    this.detailCache.clear()
     this.update({
       loggedIn: true,
       token: extracted,
@@ -463,6 +471,8 @@ export class XlbController {
     this.api.token = ""
     this.cancelAutoRing()
     this.nearbyCache.clear()
+    this.feeCache = null
+    this.detailCache.clear()
     this.update((prev) => ({
       ...prev,
       loggedIn: false,
@@ -619,16 +629,21 @@ export class XlbController {
       toast.error("先输入车辆编号")
       return
     }
+    const cached = this.detailCache.get(code)
+    const prefill =
+      cached && Date.now() - cached.at <= 60_000
+        ? { ...cached.detail, occupy: this.occupyStatus(), server_time: nowSec() }
+        : null
     this.update({
       detailCode: code,
-      detail: null,
+      detail: prefill,
       detailError: "",
       detailSteps: null,
       detailLoading: true,
       detailFieldsOpen: false,
       unlockIssue: null,
     })
-    void this.fetchDetail(false)
+    void this.fetchDetail(Boolean(prefill))
   }
 
   clearDetail(): void {
@@ -656,14 +671,18 @@ export class XlbController {
       return
     }
     const uc = res.data.user_code
-    const [stR, feeR, curR] = await Promise.all([
+    const feeCached = this.feeCache
+    // 只等车辆状态这一个请求：费用规则命中缓存、订单直接用正在轮询的 state.order
+    const [stR, feeR] = await Promise.all([
       this.api.machineStatus(uc),
-      this.api.machineFee(uc),
-      this.api.currentOrder(),
+      feeCached ? Promise.resolve(null) : this.api.machineFee(uc),
     ])
     if (this.disposed || seq !== this.detailSeq) return
-    if (stR.code === "LOGIN_EXPIRED" || curR.code === "LOGIN_EXPIRED") {
-      void this.forceLogout(stR.msg || curR.msg)
+    if (
+      stR.code === "LOGIN_EXPIRED" ||
+      (feeR !== null && feeR.code === "LOGIN_EXPIRED")
+    ) {
+      void this.forceLogout(stR.msg || (feeR ? feeR.msg : ""))
       return
     }
     if (!stR.ok || !stR.data) {
@@ -677,7 +696,12 @@ export class XlbController {
     if (typeof status.lat === "number" && typeof status.lon === "number") {
       distance = Math.round(haversine(center.lat, center.lng, status.lat, status.lon) * 10) / 10
     }
-    const curOrder = curR.ok ? curR.data : null
+    let feeInfo = feeCached
+    if (!feeInfo && feeR && feeR.ok && feeR.data) {
+      feeInfo = { fee: feeR.data, fee_text: describeFee(feeR.data) }
+      this.feeCache = feeInfo
+    }
+    const curOrder = prev.order
     const riding = Boolean(curOrder && String(curOrder.user_code || "") === uc)
     const order = riding ? curOrder : null
     const orderNo = order?.order_no || ""
@@ -688,8 +712,8 @@ export class XlbController {
       machine_no: res.data.machine_no,
       resolved_by: res.data.resolved_by,
       status,
-      fee: feeR.ok && feeR.data ? feeR.data : null,
-      fee_text: feeR.ok ? describeFee(feeR.data) : "",
+      fee: feeInfo ? feeInfo.fee : null,
+      fee_text: feeInfo ? feeInfo.fee_text : "",
       center: { lat: center.lat, lng: center.lng },
       distance,
       riding,
@@ -708,6 +732,11 @@ export class XlbController {
       detail.riding = true
       detail.order = { ...prev.order, parked: false }
       patch.detail = { ...detail }
+    }
+    this.detailCache.set(uc, { at: Date.now(), detail })
+    if (this.detailCache.size > 24) {
+      const oldest = [...this.detailCache.entries()].sort((a, b) => a[1].at - b[1].at)[0]
+      if (oldest) this.detailCache.delete(oldest[0])
     }
     this.update(patch)
   }
@@ -1402,7 +1431,10 @@ export class XlbController {
       return false
     }
     this.updateOccupy({ phase: "returning" }, runId)
-    if (this.parkStatusFor(orderNo).parked) {
+    // 重启后内存里的临时停车标记会丢，但保号模式下还车前必须解除临时停车，否则还车接口可能拒绝
+    const mustContinue =
+      this.parkStatusFor(orderNo).parked || this.snapshot().occupy.mode === "park"
+    if (mustContinue) {
       const cr = await this.api.continueRide(orderNo, String(order.user_code || ""))
       if (!this.isOccupyRun(runId)) return false
       if (cr.ok) {

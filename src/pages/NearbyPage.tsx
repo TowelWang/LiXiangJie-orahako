@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import {
   AlertTriangle,
   Bike,
@@ -11,22 +11,28 @@ import { toast } from "sonner"
 import {
   Alert,
   AlertDescription,
-  Badge,
   Button,
   EmptyState,
-  GroupedList,
-  GroupedListItem,
   Input,
   LoadingCards,
   Spinner,
   cn,
 } from "@orahako/ui-primitives"
+import type { NearbyMachine } from "../types"
 import type { XlbPageProps } from "../ui-types"
-import { fmtAge, fmtDistance } from "../utils"
-import { LoginView } from "../ui/common"
+import { fmtAge, fmtDistance, haversine } from "../utils"
+import { LoginView, UnlockIssueAlert } from "../ui/common"
 import { LeafletMap, type MapMarker } from "../ui/LeafletMap"
 import { MachineDetailSheet } from "../ui/MachineDetailSheet"
 import { ScannerOverlay } from "../ui/ScannerOverlay"
+
+/** 电量圆环颜色（沿用原版阈值：≥60 绿、≥25 橙、<25 红） */
+function batteryColor(soc: number | null): string {
+  if (soc === null) return "var(--muted-foreground)"
+  if (soc >= 60) return "#12b668"
+  if (soc >= 25) return "#f59e0b"
+  return "#ef4444"
+}
 
 export function NearbyPage(props: XlbPageProps) {
   const { t, locale, act, goUse } = props
@@ -36,8 +42,11 @@ export function NearbyPage(props: XlbPageProps) {
 
   const [codeInput, setCodeInput] = useState("")
   const [scanOpen, setScanOpen] = useState(false)
-  const [draft, setDraft] = useState<{ lat: number; lng: number } | null>(null)
   const [locating, setLocating] = useState(false)
+  const [ringing, setRinging] = useState("")
+  const moveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const centerRef = useRef(xlb.center)
+  centerRef.current = xlb.center
 
   const loggedIn = xlb.loggedIn
   const hasNearby = xlb.nearby !== null
@@ -51,10 +60,34 @@ export function NearbyPage(props: XlbPageProps) {
     }
   }, [loggedIn, hasNearby, nearbyLoading, nearbyError, act])
 
-  // 搜索中心变化（定位 / 列表按钮）后清掉手动拖图的草稿
-  useEffect(() => {
-    setDraft(null)
-  }, [xlb.center.lat, xlb.center.lng])
+  // 卸载时清掉拖动地图的防抖定时器
+  useEffect(
+    () => () => {
+      if (moveTimer.current) clearTimeout(moveTimer.current)
+    },
+    []
+  )
+
+  const clearMoveTimer = () => {
+    if (moveTimer.current) {
+      clearTimeout(moveTimer.current)
+      moveTimer.current = null
+    }
+  }
+
+  /**
+   * 拖动地图停下后自动按新中心找车（沿用原版：约 320ms 防抖，无「搜索此区域」按钮）。
+   * 中心没变（小于 1.5m）或仍在原位置时不重复请求。
+   */
+  const handleMapCenterChange = (point: { lat: number; lng: number }) => {
+    clearMoveTimer()
+    moveTimer.current = setTimeout(() => {
+      moveTimer.current = null
+      const c = centerRef.current
+      if (haversine(point.lat, point.lng, c.lat, c.lng) < 1.5) return
+      act.setCenter(point.lat, point.lng, "map", { query: true })
+    }, 320)
+  }
 
   const markers = useMemo<MapMarker[]>(() => {
     const list: MapMarker[] = []
@@ -108,7 +141,7 @@ export function NearbyPage(props: XlbPageProps) {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setLocating(false)
-        setDraft(null)
+        clearMoveTimer()
         act.setCenter(pos.coords.latitude, pos.coords.longitude, "gps", { query: true })
       },
       () => {
@@ -119,13 +152,23 @@ export function NearbyPage(props: XlbPageProps) {
     )
   }
 
+  const ringMachine = async (m: NearbyMachine) => {
+    if (ringing) return
+    setRinging(m.user_code)
+    try {
+      await act.ringCode(m.user_code, m.machine_no)
+    } finally {
+      setRinging("")
+    }
+  }
+
   if (!xlb.hydrated) return <LoadingCards count={3} />
   if (!xlb.loggedIn) {
     return <LoginView t={t} locale={locale} act={act} busy={xlb.loginBusy} error={xlb.loginError} />
   }
 
   const nearby = xlb.nearby
-  const mapCenter = draft ?? { lat: xlb.center.lat, lng: xlb.center.lng }
+  const mapCenter = { lat: xlb.center.lat, lng: xlb.center.lng }
 
   return (
     <div className="flex flex-col gap-4" data-page="lixiangjie-nearby">
@@ -166,7 +209,7 @@ export function NearbyPage(props: XlbPageProps) {
             markers={markers}
             polygon={polygon}
             onMarkerClick={(id) => act.openDetail(id)}
-            onCenterChange={(point) => setDraft(point)}
+            onCenterChange={handleMapCenterChange}
           />
           <div className="xlb-map-center" aria-hidden="true">
             <svg className="xlb-center-pin" viewBox="0 0 30 40" width="30" height="40">
@@ -192,25 +235,6 @@ export function NearbyPage(props: XlbPageProps) {
             {locating ? <Loader2 className="size-5 animate-spin" /> : <LocateFixed className="size-5" />}
           </button>
         </div>
-
-        {draft ? (
-          <div className="flex items-center gap-2 px-3 py-3">
-            <span className="min-w-0 flex-1 text-xs text-muted-foreground">{t("nearby.pickHint")}</span>
-            <Button
-              type="button"
-              size="sm"
-              className="shrink-0"
-              onClick={() => {
-                const point = draft
-                setDraft(null)
-                act.setCenter(point.lat, point.lng, "map", { query: true })
-              }}
-            >
-              <Search />
-              {t("nearby.searchHere")}
-            </Button>
-          </div>
-        ) : null}
       </div>
 
       {xlb.nearbyLoading && !nearby ? (
@@ -236,50 +260,107 @@ export function NearbyPage(props: XlbPageProps) {
         <EmptyState icon={<Bike />} title={t("nearby.empty")} description={t("nearby.emptyDesc")} />
       ) : null}
 
+      {xlb.unlockIssue ? (
+        <UnlockIssueAlert t={t} issue={xlb.unlockIssue} onDismiss={() => act.dismissUnlockIssue()} />
+      ) : null}
+
       {nearby && nearby.machines.length > 0 ? (
-        <GroupedList inset="edge">
-          {nearby.machines.map((m) => {
+        <div
+          className="overflow-hidden rounded-2xl bg-card shadow-[0_1px_2px_oklch(0_0_0/0.04)] ring-1 ring-foreground/[0.05] dark:shadow-none dark:ring-foreground/10"
+          data-xlb-machines
+        >
+          {nearby.machines.map((m, index) => {
             const soc = m.soc
-            const low = soc !== null && soc <= 20
-            const descParts: string[] = []
-            descParts.push(soc !== null ? t("nearby.battery", { soc }) : t("nearby.batteryUnknown"))
-            descParts.push(t("nearby.mileage", { km: m.mileage }))
-            if (m.pos_age !== null) descParts.push(t("nearby.posAge", { age: fmtAge(m.pos_age) }))
-            if (m.stale) descParts.push(t("nearby.stale"))
+            const known = soc !== null
+            const pct = known ? Math.max(0, Math.min(100, Math.round(Number(soc)))) : 0
+            const metaParts: string[] = [t("nearby.mileage", { km: m.mileage })]
+            if (m.pos_age !== null) metaParts.push(t("nearby.posAge", { age: fmtAge(m.pos_age) }))
+            const batteryLabel = known ? t("nearby.battery", { soc }) : t("nearby.batteryUnknown")
             return (
-              <GroupedListItem
+              <div
                 key={m.user_code}
-                onClick={() => act.openDetail(m.user_code)}
-                icon={<Bike />}
-                title={
-                  <span className="flex items-center gap-1.5">
-                    <span className="font-mono font-medium">{m.user_code}</span>
-                    {low ? (
-                      <Badge
-                        variant="outline"
-                        className="h-5 border-transparent bg-amber-500/15 px-1.5 text-[11px] text-amber-700 dark:text-amber-400"
-                      >
-                        {t("nearby.battery", { soc })}
-                      </Badge>
-                    ) : null}
-                  </span>
-                }
-                description={descParts.join(" · ")}
-                trailing={
+                className={cn(
+                  "flex items-center gap-3 px-3.5 py-3",
+                  index > 0 && "border-t border-border/50",
+                  m.stale && "opacity-60"
+                )}
+              >
+                <button
+                  type="button"
+                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                  onClick={() => act.openDetail(m.user_code)}
+                >
+                  {/* 原版电量圆环：左侧大号百分比环，一眼看清电量 */}
                   <span
-                    className={cn(
-                      "font-mono text-xs tabular-nums",
-                      m.distance !== null && m.distance < 150 ? "text-primary" : "text-muted-foreground"
-                    )}
+                    className="relative grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full"
+                    style={{
+                      background: known
+                        ? `conic-gradient(${batteryColor(soc)} ${pct}%, var(--muted) 0)`
+                        : "var(--muted)",
+                    }}
+                    aria-label={batteryLabel}
                   >
-                    {m.distance !== null ? fmtDistance(m.distance) : "—"}
+                    <span className="absolute inset-[5px] rounded-full bg-card" />
+                    <span
+                      className={cn(
+                        "relative z-10 font-mono text-xs font-bold tabular-nums",
+                        !known && "text-muted-foreground"
+                      )}
+                    >
+                      {known ? `${pct}%` : "?"}
+                    </span>
                   </span>
-                }
-                chevron
-              />
+
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline gap-2">
+                      <span className="font-mono text-base font-bold tracking-wide tabular-nums">
+                        {m.user_code}
+                      </span>
+                      <span
+                        className={cn(
+                          "font-mono text-[13px] font-semibold",
+                          m.distance !== null && m.distance < 150 ? "text-primary" : "text-muted-foreground"
+                        )}
+                      >
+                        {m.distance !== null ? fmtDistance(m.distance) : "—"}
+                      </span>
+                    </span>
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
+                      <span>{metaParts.join(" · ")}</span>
+                      {m.stale ? (
+                        <span className="font-medium text-amber-700 dark:text-amber-400">{t("nearby.stale")}</span>
+                      ) : null}
+                    </span>
+                  </span>
+                </button>
+
+                <div className="flex shrink-0 flex-col gap-1.5">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    className="h-7 min-w-14 px-2 text-xs"
+                    disabled={ringing === m.user_code || undefined}
+                    onClick={() => void ringMachine(m)}
+                  >
+                    {ringing === m.user_code ? <Loader2 className="size-3 animate-spin" /> : null}
+                    {t("nearby.ring")}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="default"
+                    className="h-7 min-w-14 px-2 text-xs"
+                    disabled={xlb.unlocking || undefined}
+                    onClick={() => void act.unlock(m.user_code)}
+                  >
+                    {xlb.unlocking ? t("machine.unlocking") : t("nearby.unlock")}
+                  </Button>
+                </div>
+              </div>
             )
           })}
-        </GroupedList>
+        </div>
       ) : null}
 
       <MachineDetailSheet

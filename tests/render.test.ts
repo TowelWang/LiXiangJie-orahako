@@ -310,6 +310,15 @@ test("附近页：地图、车辆列表与扫码入口，已去掉半径/统计/
   assert.ok(!html.includes("地图选点"), "center label badge should be removed")
   assert.ok(html.includes("定位到我的位置"))
   assert.ok(!html.includes("回到默认位置"))
+  // 车辆列表沿用原版：大号电量圆环 + 响铃/解锁，不再用车图标
+  assert.ok(html.includes("conic-gradient("), "battery ring missing")
+  assert.ok(html.includes("85%") && html.includes("15%"), "battery percentages should be prominent")
+  assert.ok(html.includes("续航 12 km"), "range meta should be rendered")
+  assert.ok(html.includes("响铃") && html.includes("解锁"), "row actions should be rendered")
+  assert.ok(!html.includes("lucide-bike"), "listed rows should not show a bike icon")
+  // 拖动地图自动找车，去掉「搜索此区域」按钮
+  assert.ok(!html.includes("搜索此区域"))
+  assert.ok(!html.includes("拖动地图把中心对准"))
   for (const removed of ["搜索半径", "可骑 2 辆", "已隐藏", "运营区", "车辆列表", "蓝点为可骑", "10.0 km"]) {
     assert.ok(!html.includes(removed), `nearby page should not render "${removed}"`)
   }
