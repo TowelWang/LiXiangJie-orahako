@@ -5,14 +5,14 @@
 > 校园享车助手 ·（需购卡）附近找车、扫码解锁、响铃寻车、临时停车到点自动还车、骑行记录与轨迹
 
 - 插件 ID：`cn.lixiangjie.terminal`
-- 版本：`1.0.5`
+- 版本：`1.0.6`
 - 平台：Web / Android / Windows / macOS / Linux
 
 > 先说好：非官方整活工具，和任何学校、滑板车运营方都没半毛钱关系。车怎么骑、钱怎么扣，以官方 App / 小程序为准；骑完记得停进停车点，别当大冤种。
 
 ## 安装（三分钟，别慌）
 
-1. 去 [Releases](../../releases) 下载 `cn.lixiangjie.terminal-1.0.5.zip`（就是那个不到 1Mb 的小玩意）。
+1. 去 [Releases](../../releases) 下载 `cn.lixiangjie.terminal-1.0.6.zip`（就是那个不到 1Mb 的小玩意）。
 2. 打开 Orahako → 插件管理 → 安装本地插件，选它。
 3. 进「理享界」随便哪一页，把 Token 糊进登录框（先确认买过骑行卡，没卡只能看个寂寞）。
 
